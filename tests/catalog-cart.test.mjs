@@ -11,7 +11,7 @@ const isCatalog = root.pathname.endsWith('/catalog/');
 const site = isCatalog ? {
   id: 'catalog', gid: 0, whatsapp: '17253041220', shipping: 'Calculated Separately', freeShipping: false,
   sheet: '2PACX-1vSaFTXofUSG63pjWela7csIA57AcA6rqrhb26_p_NKQ73P8ofYD3Ec4JDqGPVEUv6Fe3HWDpsj8ldaE',
-  cache: 'perfumeDB_BestProducts_Catalog_Data_V17_Combos',
+  cache: 'perfumeDB_BestProducts_Catalog_Data_V18_StrictStock',
   tiers: [
     { min: 1, max: 10, percent: 0 }, { min: 11, max: 20, percent: .035 },
     { min: 21, max: 40, percent: .08 }, { min: 41, max: Infinity, percent: .12 },
@@ -19,7 +19,7 @@ const site = isCatalog ? {
 } : {
   id: 'perfume-list', gid: 1967485424, whatsapp: '16232027321', shipping: 'FREE', freeShipping: true,
   sheet: '2PACX-1vRFWYImNbJ0ao5z0VDk_VZwhOP1pnY2UZdFuwxtYOvKaNfEX4sInJh7uk-MlRSH9kffdZ5TjzhudLao',
-  cache: 'perfumeDB_BestProducts_PerfumeList_Data_V17_Combos',
+  cache: 'perfumeDB_BestProducts_PerfumeList_Data_V18_StrictStock',
   tiers: [
     { min: 1, max: 1, percent: 0 }, { min: 2, max: 2, percent: .03 },
     { min: 3, max: 4, percent: .05 }, { min: 5, max: 9, percent: .08 },
@@ -88,8 +88,8 @@ test('combo quote shows parent quantity once, includes components without duplic
 test('dual feeds load together, preserve size metadata, and fail closed on partial inventory failure',async()=>{
   const c=createContext(),s=c.sandbox;
   s.fetch=async()=>({ok:true,text:async()=>csvFor(product())});
-  s.shoeFeed=async()=>({ok:true,text:async()=> 'sku,parent_sku,brand,name,size,price,stock,image_url\nTX-XZ-04-40,TX-XZ-04,Nike,Air Jordan,40,137,11,shoe.webp'});
-  const rows=await s.fetchLatestProductData();assert.equal(rows.length,2);assert.equal(rows[1].size,'40');assert.equal(s.getOrderStockLimit(rows[1]),11);
+  s.shoeFeed=async()=>({ok:true,text:async()=> 'sku,parent_sku,brand,name,size,price,stock,image_url\nTX-XZ-04-40,TX-XZ-04,Nike,Air Jordan,40,137,19,shoe.webp'});
+  const rows=await s.fetchLatestProductData();assert.equal(rows.length,2);assert.equal(rows[1].size,'40');assert.equal(s.getOrderStockLimit(rows[1]),19);
   const saved=JSON.stringify(rows);
   s.shoeFeed=async()=>({ok:false});await assert.rejects(()=>s.fetchLatestProductData());assert.equal(JSON.stringify(s.perfumeDB),saved);
   s.shoeFeed=async()=>({ok:true,text:async()=> '<html>Not published</html>'});await assert.rejects(()=>s.fetchLatestProductData());assert.equal(JSON.stringify(s.perfumeDB),saved);
@@ -97,7 +97,7 @@ test('dual feeds load together, preserve size metadata, and fail closed on parti
 
 test('all quote surfaces exempt shoes and gift sets, and keep eligible perfume tier quantities',()=>{
   const c=createContext(),s=c.sandbox;
-  const p=product({price:52}),shoe=product({id:'TX-XZ-04-40',parent_sku:'TX-XZ-04',size:'40',ml:'',name:'Air Jordan',price:137,stock:11}),gift=product({id:'TX-LH-1',name:'Four piece gift set',ml:'30ml*4',price:49});
+  const p=product({price:52}),shoe=product({id:'TX-XZ-04-40',parent_sku:'TX-XZ-04',size:'40',ml:'',name:'Air Jordan',price:137,stock:19}),gift=product({id:'TX-LH-1',name:'Four piece gift set',ml:'30ml*4',price:49});
   s.perfumeDB=[p,shoe,gift];
   const make=(p,quantity)=>({...model.productIdentity(p),...item({name:p.id,caption:p.id+' - '+p.name,price:p.price,ml:p.ml,quantity})});
   const cart=[make(p,2),make(shoe,3),make(gift,4)];c.setCart(cart);s.updateOrderUI();s.renderCart();
@@ -110,7 +110,7 @@ test('all quote surfaces exempt shoes and gift sets, and keep eligible perfume t
 
 test('shoe details require explicit size choice and keep cart lines separate by variant',()=>{
   const c=createContext(),s=c.sandbox;
-  const shoe=product({id:'TX-XZ-04-40',parent_sku:'TX-XZ-04',size:'40',ml:'',name:'Air Jordan',price:137,stock:11});
+  const shoe=product({id:'TX-XZ-04-40',parent_sku:'TX-XZ-04',size:'40',ml:'',name:'Air Jordan',price:137,stock:19});
   const next={...shoe,id:'TX-XZ-04-41',size:'41',stock:48};s.perfumeDB=[shoe,next];
   s.renderDetail(shoe);assert.match(c.element('product-detail').innerHTML,/Choose a size to add/);assert.match(c.element('product-detail').innerHTML,/choose-shoe-size/);
   c.evaluate("state.shoeSelected='TX-XZ-04-40::TX'");s.addToOrder(s.cartStockKey(shoe.id,'TX'));
@@ -459,7 +459,7 @@ test('stock below 19 and unknown prices are blocked', () => {
   assert.equal(s.getOrderStockLimit(product({ stock: 18 })), 0);
   assert.equal(s.getOrderStockLimit(product({ stock: 19 })), 19);
   assert.equal(s.getOrderStockLimit(product({ stock: 0 })), 0);
-  assert.equal(s.getOrderStockLimit(product({ stock: '', inventory: '', stock_status: 'AVAILABLE' })), Number.MAX_SAFE_INTEGER);
+  assert.equal(s.getOrderStockLimit(product({ stock: '', inventory: '', stock_status: 'AVAILABLE' })), 0);
   assert.equal(s.getOrderStockLimit(product({ stock: 20, stock_status: 'OUT OF STOCK' })), 0);
   assert.equal(s.getOrderStockLimit(product({ stock: 20, stock_status: 'LOW / HIDDEN' })), 0);
   for (const price of ['', 0, -1, NaN, Infinity]) assert.equal(s.getOrderStockLimit(product({ price })), 0);
@@ -2073,4 +2073,140 @@ test('a failed clear receipt rollback preserves a concurrent newer edit instead 
   assert.equal(memory.get(storageKeys.cart), newer); assert.equal(memory.has(storageKeys.receipt), false);
   assert.match(context.element('toast').textContent, /could not be saved completely.*Review your order/);
   assert.doesNotMatch(context.element('toast').textContent, /Order cleared/);
+});
+
+
+
+test('CSV stock parsing is strict and a blank stock column cannot fall back to inventory or AVAILABLE',()=>{
+ const {sandbox:s}=createContext();
+ for(const [value,want] of [['18',18],['19',19],['20',20],['19.0',19],[' 19 ',19],['1.9e1',19],['"1,000"',1000],['0',0],['',''],['19abc',''],['AVAILABLE',''],['0x13',''],['NaN',''],['Infinity',''],['-1','']]){
+  const p=s.parseCSV('sku,name,stock,inventory,price,stock_status\nIL-B001,Perfume,'+value+',999,40,AVAILABLE')[0];
+  assert.equal(p.stock,want,value);assert.equal(p.inventory,want,value);
+  assert.equal(s.getOrderStockLimit(p),typeof want==='number'&&want>=19?Math.floor(want):0,value);
+ }
+ const missing=s.parseCSV('sku,name,price,stock_status\nIL-B001,Perfume,40,AVAILABLE')[0];assert.equal(missing.stock,'');assert.equal(s.getOrderStockLimit(missing),0);
+ const legacy=s.parseCSV('sku,name,inventory,price,stock_status\nIL-B001,Perfume,19,40,AVAILABLE')[0];assert.equal(s.getOrderStockLimit(legacy),19);
+});
+
+test('normal and shoe quantity controls allow 1 through full stock 19, reject stock 18 and never reserve 19 units',()=>{
+ for(const extra of [{},{id:'TX-LH-1',name:'Gift Set'},{id:'TX-XZ-04-40',parent_sku:'TX-XZ-04',size:'40',ml:''}]){
+  const c=createContext(),s=c.sandbox,p=product({...extra,stock:19});s.perfumeDB=[p];const key=s.cartStockKey(p.id,p.warehouse);
+  s.addToOrder(key);assert.equal(c.cart()[0].quantity,1);assert.equal(s.setProductQuantity(key,'19'),true);assert.equal(c.cart()[0].quantity,19);
+  s.updateProductQuantity(key,1);assert.equal(c.cart()[0].quantity,19);
+  assert.equal(s.setProductQuantity(key,'20'),false);assert.equal(c.cart()[0].quantity,19);
+  p.stock=18;s.updateProductQuantity(key,1);assert.equal(c.cart()[0].quantity,19);assert.equal(s.setProductQuantity(key,'1'),false);
+  c.setCart([]);s.addToOrder(key);assert.equal(c.cart().length,0);
+ }
+});
+
+test('shoe details disable each size with low or malformed inventory and label unavailable stock accurately',()=>{
+ const c=createContext(),s=c.sandbox;
+ const variants=[18,19,20,0,'','19abc'].map((stock,i)=>product({id:'TX-XZ-04-'+(40+i),parent_sku:'TX-XZ-04',size:String(40+i),name:'Shoe',ml:'',stock}));s.perfumeDB=variants;
+ const html=s.shoeSizesHtml(variants[1]);
+ for(let i=0;i<variants.length;i++){
+  const button=html.match(new RegExp('<button[^>]*data-id="TX-XZ-04-'+(40+i)+'::TX"[^>]*>'))?.[0];assert.ok(button);
+  assert.equal(button.includes('disabled'),![1,2].includes(i),String(40+i));
+ }
+ s.renderDetail(variants[0]);assert.match(c.element('product-detail').innerHTML,/Unavailable \(TX Warehouse\)/);
+ assert.doesNotMatch(c.element('product-detail').innerHTML,/In stock \(TX Warehouse\)/);
+});
+
+test('restored carts cannot increase, re-enter or send items whose freshly verified stock is 18 blank or invalid',async()=>{
+ for(const extra of [{},{id:'TX-LH-1',name:'Gift Set'},{id:'TX-XZ-04-40',parent_sku:'TX-XZ-04',size:'40',ml:''}])for(const bad of [18,'','19abc','AVAILABLE']){
+  const c=createContext(),s=c.sandbox,p=product({...extra,stock:bad,inventory:999,stock_status:'AVAILABLE'});
+  s.perfumeDB=[p];c.setCart([{...item({name:p.id,caption:p.id+' - '+p.name,ml:p.ml,quantity:1}),...model.productIdentity(p),stock:1000,stock_status:'AVAILABLE'}]);
+  s.openCart();s.updateCartQuantity(0,1);assert.equal(c.cart()[0].quantity,1);assert.equal(s.setProductQuantity(s.cartStockKey(p.id,p.warehouse),'2'),false);
+  s.fetch=async()=>({ok:true,text:async()=> 'sku,name,stock,inventory,price,ml,parent_sku,size,stock_status\n'+[p.id,p.name,bad,999,p.price,p.ml,p.parent_sku||'',p.size||'','AVAILABLE'].join(',')});
+  s.shoeFeed=async()=>({ok:true,text:async()=> 'sku,parent_sku,name,size,stock,price\n'});
+  // For shoe scenarios the real shoe feed supplies the record, while a valid
+  // unrelated fragrance keeps the primary product feed complete.
+  if(model.isShoe(p)){
+   s.fetch=async()=>({ok:true,text:async()=>csvFor(product({id:'IL-B001',warehouse:'IL'}))});
+   s.shoeFeed=async()=>({ok:true,text:async()=> 'sku,parent_sku,name,size,stock,price,stock_status\n'+[p.id,p.parent_sku,p.name,p.size,bad,p.price,'AVAILABLE'].join(',')});
+  }
+  await s.checkout();assert.equal(s.location.href,'index.html');assert.equal(c.element('confirm-dialog').open,true);assert.match(c.element('confirm-message').textContent,/removed/);
+  c.approve();assert.equal(c.cart().length,0);await s.checkout();assert.equal(s.location.href,'index.html');
+ }
+});
+
+test('fresh checkout catches stock dropping after an old cart was displayed as purchasable',async()=>{
+ for(const bad of [18,'']){
+  const c=createContext(),s=c.sandbox;s.perfumeDB=[product({stock:20})];c.setCart([item({quantity:1})]);s.openCart();
+  s.fetch=async()=>({ok:true,text:async()=>csvFor(product({stock:bad}))});await s.checkout();
+  assert.equal(s.location.href,'index.html');assert.match(c.element('confirm-message').textContent,/removed/);assert.equal(c.cart().length,1);
+  c.approve();assert.equal(c.cart().length,0);
+ }
+});
+
+test('new inventory cache namespace bypasses older stock coercions without clearing the scoped cart',async()=>{
+ const c=createContext(),s=c.sandbox,oldKey=site.cache.replace('_V18_StrictStock','_V17_Combos');
+ c.memory.set(oldKey,JSON.stringify([product({stock:999})]));c.memory.set(oldKey.replace('_Data_','_Time_'),String(Date.now()));c.setCart([item()]);
+ let requests=0;s.fetch=async()=>{requests++;return {ok:true,text:async()=>csvFor(product({stock:18}))};};
+ await s.initProductData();assert.equal(requests,1);assert.equal(s.perfumeDB[0].stock,18);assert.equal(s.getOrderStockLimit(s.perfumeDB[0]),0);assert.equal(c.cart().length,1);
+});
+
+
+
+test('fresh WhatsApp validation accepts quantity one at physical stock 19 and 20 for perfumes gifts and exact shoe sizes',async()=>{
+ for(const extra of [{},{id:'TX-LH-1',name:'Gift Set'},{id:'TX-XZ-04-40',parent_sku:'TX-XZ-04',size:'40',ml:''}])for(const stock of [19,20]){
+  const c=createContext(),s=c.sandbox,p=product({...extra,stock});s.perfumeDB=[p];
+  c.setCart([{...item({name:p.id,caption:p.id+' - '+p.name,ml:p.ml,quantity:1}),...model.productIdentity(p)}]);
+  s.fetch=async()=>({ok:true,text:async()=>csvFor(p)});
+  if(model.isShoe(p)){
+   s.fetch=async()=>({ok:true,text:async()=>csvFor(product({id:'IL-B001',warehouse:'IL'}))});
+   s.shoeFeed=async()=>({ok:true,text:async()=> 'sku,parent_sku,name,size,stock,price\n'+[p.id,p.parent_sku,p.name,p.size,stock,p.price].join(',')});
+  }
+  await s.checkout();assert.ok(s.location.href.startsWith('https://wa.me/'+site.whatsapp+'?text='));
+  assert.ok(decodeURIComponent(s.location.href).includes(p.id+' × 1'));
+ }
+});
+
+test('a missing inventory column with AVAILABLE never validates a restored cart for an inquiry',async()=>{
+ const c=createContext(),s=c.sandbox;c.setCart([item()]);
+ s.fetch=async()=>({ok:true,text:async()=> 'sku,name,price,ml,stock_status\nTX-A055,New York Nights,33,100,AVAILABLE'});
+ await s.checkout();assert.equal(s.location.href,'index.html');assert.match(c.element('confirm-message').textContent,/removed/);
+ c.approve();assert.equal(c.cart().length,0);
+});
+
+
+test('shoe size choices show availability without exposing inventory quantities',()=>{
+ const c=createContext(),s=c.sandbox;
+ const variants=[11,48,72].map((stock,i)=>product({id:'TX-XZ-04-'+(40+i),parent_sku:'TX-XZ-04',size:String(40+i),name:'Shoe',ml:'',stock}));
+ s.perfumeDB=variants;const html=s.shoeSizesHtml(variants[1]);
+ assert.match(html,/Size 40 · Unavailable/);assert.match(html,/Size 41 · Available/);assert.match(html,/Size 42 · Available/);
+ assert.match(html,/<small>Available<\/small>/);assert.match(html,/<small>Unavailable<\/small>/);
+ assert.doesNotMatch(html,/\b(?:11|48|72)\b|\d+ (?:available|in stock)/);
+});
+
+test('checkout fails closed on any live feed failure even with fresh and fallback product caches',async()=>{
+ for(const feed of ['Products','Shoes','Combos'])for(const failure of ['network','HTTP 503','invalid CSV','timeout']){
+  const c=createContext(),s=c.sandbox,p=product({stock:99});
+  const bodies={Products:csvFor(p),Shoes:'sku,parent_sku,name,size,stock,price\n',Combos:'sku,name,items,price_catalog,price_perfume_list,image_url\n'};
+  const attempts=[];let timeout;
+  s.setTimeout=(callback,delay)=>{if(delay===12000)timeout=callback;return 0;};
+  const fetcher=kind=>async(url,options)=>{
+   attempts.push({kind,url,options});
+   if(kind!==feed)return {ok:true,text:async()=>bodies[kind]};
+   if(failure==='network')throw new Error('Simulated network failure');
+   if(failure==='HTTP 503')return {ok:false,status:503};
+   if(failure==='invalid CSV')return {ok:true,text:async()=>'<html>Temporary error</html>'};
+   return new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(Object.assign(new Error('Inventory timeout'),{name:'AbortError'})),{once:true}));
+  };
+  s.fetch=fetcher('Products');s.shoeFeed=fetcher('Shoes');s.comboFeed=fetcher('Combos');
+  const keys=c.evaluate('[PRODUCT_CACHE_KEY,PRODUCT_TIME_KEY,PRODUCT_FALLBACK_KEY]');
+  c.memory.set(keys[0],JSON.stringify([p]));c.memory.set(keys[1],String(Date.now()));c.memory.set(keys[2],JSON.stringify([p]));
+  c.setCart([item()]);await s.initProductData();assert.equal(attempts.length,0,'Homepage should display the existing fresh cache');
+  const savedCart=JSON.stringify(c.cart()),savedData=JSON.stringify(s.perfumeDB),savedCache=keys.map(key=>c.memory.get(key));
+  s.openCart();const pending=s.checkout();
+  assert.equal(attempts.length,3,`${feed}/${failure}: all live feeds must be requested`);
+  for(const request of attempts){assert.equal(request.options.cache,'no-store');assert.ok(request.url.includes('&_='));}
+  if(failure==='timeout'){assert.equal(typeof timeout,'function');timeout();}
+  await pending;
+  assert.equal(s.location.href,'index.html',`${feed}/${failure}: stale stock must never authorize WhatsApp`);
+  assert.match(c.element('cart-validation').textContent,/Nothing has been sent/);
+  assert.equal(c.element('cart-dialog').open,true);assert.equal(c.element('confirm-dialog').open,false);
+  assert.equal(JSON.stringify(c.cart()),savedCart);assert.equal(JSON.stringify(s.perfumeDB),savedData);
+  assert.deepEqual(keys.map(key=>c.memory.get(key)),savedCache);
+  assert.equal(c.evaluate('state.checking'),false);assert.equal(c.element('checkout-button').disabled,false);
+ }
 });

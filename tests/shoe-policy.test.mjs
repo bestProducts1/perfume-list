@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {getOrderSummary,isGiftSet,isShoe,orderStockLimit,groupShoeProducts,selectProducts,productIdentity,productSpec} from '../catalog-model.mjs';
 const tiers=[{min:1,max:1,percent:0},{min:2,max:2,percent:.03},{min:3,max:4,percent:.05},{min:5,max:9,percent:.08}];
 const perfume=(overrides={})=>({id:'IL-B001',sku:'IL-B001',warehouse:'IL',name:'Perfume',price:52,stock:38,ml:100,...overrides});
-const shoe=(overrides={})=>({id:'TX-XZ-04-40',sku:'TX-XZ-04-40',parent_sku:'TX-XZ-04',warehouse:'TX',name:'Air Jordan 5 Retro',price:137,stock:11,size:'40',...overrides});
+const shoe=(overrides={})=>({id:'TX-XZ-04-40',sku:'TX-XZ-04-40',parent_sku:'TX-XZ-04',warehouse:'TX',name:'Air Jordan 5 Retro',price:137,stock:19,size:'40',...overrides});
 const cart=(p,quantity=1)=>({...productIdentity(p),name:p.id,caption:p.id+' - '+p.name,brand:p.brand||'',price:p.price,ml:p.ml||'',warehouse:p.warehouse,quantity});
 test('mixed quote discounts eligible perfume subtotal and quantity only',()=>{
  const p=perfume(),s=shoe(),g=perfume({id:'TX-LH-1',warehouse:'TX',name:'4-piece Gift Box',price:49,ml:'30ml*4'});
@@ -23,8 +23,8 @@ test('existing cart without new metadata is classified by current catalog and le
  assert.equal(isGiftSet({ml:'30ml x 4'}),true);assert.equal(isGiftSet({name:'Sunset Perfume'}),false);
  assert.equal(isShoe({name:'TX-XZ-04-40'}),true);
 });
-test('size-specific quantities use positive stock, while perfume threshold remains 19',()=>{
- assert.equal(orderStockLimit(shoe()),11);assert.equal(orderStockLimit(shoe({stock:1})),1);assert.equal(orderStockLimit(shoe({stock:0})),0);
+test('shoe sizes and perfumes share the numeric stock threshold of 19',()=>{
+ assert.equal(orderStockLimit(shoe()),19);assert.equal(orderStockLimit(shoe({stock:1})),0);assert.equal(orderStockLimit(shoe({stock:0})),0);
  assert.equal(orderStockLimit(shoe({size:''})),0);assert.equal(orderStockLimit(shoe({parent_sku:''})),0);assert.equal(orderStockLimit(shoe({size:41})),0);
  assert.equal(orderStockLimit(perfume({stock:18})),0);assert.equal(orderStockLimit(perfume({stock:19})),19);
 });

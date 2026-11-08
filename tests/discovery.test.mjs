@@ -10,9 +10,9 @@ test('official shoe IDs work with multiple hyphens and preserve individual same-
   assert.equal(selectProducts(rows,{category:'All'}).length,3);
   assert.equal(selectProducts(rows,{category:'Unisex'}).length,1);
 });
-test('shoe positive stock and selected warehouse remain authoritative',()=>{
+test('shoe stock threshold of 19 and selected warehouse remain authoritative',()=>{
   const rows=[shoe({stock:18}),shoe({id:'TX-XZ-06',stock:19}),shoe({id:'IL-XZ-01',warehouse:'IL'})];
-  assert.deepEqual(selectProducts(rows,{category:'Shoes',warehouse:'TX'}).map(p=>p.id),['TX-XZ-04','TX-XZ-06']);
+  assert.deepEqual(selectProducts(rows,{category:'Shoes',warehouse:'TX'}).map(p=>p.id),['TX-XZ-06']);
 });
 test('season labels accept existing sheet spelling; year-round works across warm and cold selections',()=>{
   assert.equal(seasonLabel('All-Season'),'Year-round');assert.equal(seasonLabel('Varies'),'Varies by fragrance');

@@ -2,7 +2,26 @@ const code=value=>String(value??'').trim().toUpperCase();
 const warehouse=value=>code(value).replace(/\s+WAREHOUSE$/,'').trim();
 const key=(sku,wh)=>`${code(sku)}::${warehouse(wh)}`;
 const id=product=>code(product?.id||product?.sku||product?.name);
-const stock=product=>Number(product?.stock===''||product?.stock==null?product?.inventory:product.stock);
+export const MIN_PHYSICAL_STOCK=19;
+
+// Accept complete decimal CSV numbers, including properly grouped thousands.
+// Reject coercible objects, booleans, partial numbers, hex, infinity and blanks.
+export function parseStock(value){
+  if(typeof value==='string'){
+    let text=value.trim();
+    if(/^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(text))text=text.replaceAll(',','');
+    if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text))return NaN;
+    value=Number(text);
+  }
+  return typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=Number.MAX_SAFE_INTEGER?value:NaN;
+}
+
+export function physicalStock(product){
+  if(!product||typeof product!=='object')return NaN;
+  // An explicitly blank or invalid stock must never fall back to stale inventory.
+  return parseStock(Object.prototype.hasOwnProperty.call(product,'stock')?product.stock:product.inventory);
+}
+const stock=physicalStock;
 export const isCombo=product=>product?.product_type==='combo'||/^[A-Z]+-CB-/.test(id(product));
 function comboPrice(value){
   const text=String(value??'').trim();
@@ -35,7 +54,7 @@ export function comboStockLimit(product){
     const sku=id(part),qty=Number(part.quantity),available=stock(part);
     if(!sku||seen.has(sku)||isCombo(part)||/^[A-Z]+-XZ-/.test(sku)||
        warehouse(part.warehouse)!==warehouse(product.warehouse)||sku.split('-')[0]!==warehouse(product.warehouse)||
-       !Number.isSafeInteger(qty)||qty<=0||!Number.isFinite(available)||available<19||
+       !Number.isSafeInteger(qty)||qty<=0||!Number.isFinite(available)||available<MIN_PHYSICAL_STOCK||
        ['OUT OF STOCK','MISSING INVENTORY','UNAVAILABLE','LOW / HIDDEN'].includes(code(part.stock_status)))return 0;
     seen.add(sku);limit=Math.min(limit,Math.floor(available/qty));
   }
@@ -92,8 +111,9 @@ export function componentCartLimit(product,cart,catalog,base){
   }
   let limit=base;
   for(const part of stockRequirements(product)){
-    const available=Number(part.stock);
-    if(Number.isFinite(available))limit=Math.min(limit,Math.floor((available-(used.get(key(part.sku,part.warehouse))||0))/part.quantity));
+    const available=stock(part);
+    if(!Number.isFinite(available))return 0;
+    limit=Math.min(limit,Math.floor((available-(used.get(key(part.sku,part.warehouse))||0))/part.quantity));
   }
   return Math.max(0,limit);
 }

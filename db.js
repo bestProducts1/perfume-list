@@ -11,9 +11,9 @@ const COMBOS_SHEET_URL = SHOES_SHEET_URL.replace('gid=531106001','gid=826113014'
 
 // 缓存时间 (1分钟)
 const CACHE_DURATION = 1 * 60 * 1000;
-const PRODUCT_CACHE_KEY = "perfumeDB_BestProducts_PerfumeList_Data_V17_Combos";
-const PRODUCT_TIME_KEY = "perfumeDB_BestProducts_PerfumeList_Time_V17_Combos";
-const PRODUCT_FALLBACK_KEY = "perfumeDB_BestProducts_PerfumeList_Last_Valid_Data_V17_Combos";
+const PRODUCT_CACHE_KEY = "perfumeDB_BestProducts_PerfumeList_Data_V18_StrictStock";
+const PRODUCT_TIME_KEY = "perfumeDB_BestProducts_PerfumeList_Time_V18_StrictStock";
+const PRODUCT_FALLBACK_KEY = "perfumeDB_BestProducts_PerfumeList_Last_Valid_Data_V18_StrictStock";
 const CATALOG_DISCOUNT_TIERS = window.STOREFRONT_CONFIG.discountTiers;
 const SHIPPING_LABEL = window.STOREFRONT_CONFIG.shippingLabel;
 // GitHub Pages sites share an origin, so each storefront needs its own cart.
@@ -376,8 +376,6 @@ function parseCSV(csvText) {
         // distinguished from an intentional numeric zero.
         if (
           header === "price" ||
-          header === "stock" ||
-          header === "inventory" ||
           header === "hot_selling_weight" ||
           header === "new_arrival_weight" ||
           header === "coming_soon_weight"
@@ -398,17 +396,11 @@ function parseCSV(csvText) {
         ? String(obj.id).split("-")[0]
         : "";
       obj.warehouse = obj.warehouse || obj.warehouse_code || obj.location || inferredWarehouse;
-      const inventorySource = obj.inventory !== undefined
-        ? obj.inventory
-        : obj.stock !== undefined
-          ? obj.stock
-          : obj["#ref!"];
-      obj.inventory = inventorySource === "" || inventorySource == null
-        ? ""
-        : Number(inventorySource);
-      obj.stock = obj.stock === "" || obj.stock == null
-        ? obj.inventory
-        : Number(obj.stock);
+      const inventorySource = Object.prototype.hasOwnProperty.call(obj,'stock')
+        ? obj.stock : obj.inventory;
+      const parsedStock = window.CatalogProductPolicy.parseStock(inventorySource);
+      // Keep invalid/unknown inventory blank in caches; AVAILABLE cannot replace it.
+      obj.stock = obj.inventory = Number.isFinite(parsedStock) ? parsedStock : "";
       obj.stock_status = String(obj.stock_status || "").trim().toUpperCase();
 
       return obj;

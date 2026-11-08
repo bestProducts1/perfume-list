@@ -1,8 +1,8 @@
-import {isCombo,comboStockLimit,buildComboProducts,comboIdentity,componentCartLimit,parseComboItems} from './combo-model.mjs?v=20261106-combos';
-export {isCombo,comboStockLimit,buildComboProducts,parseComboItems};
+import {MIN_PHYSICAL_STOCK,parseStock,physicalStock,isCombo,comboStockLimit,buildComboProducts,comboIdentity,componentCartLimit,parseComboItems} from './combo-model.mjs?v=20261106-combos';
+export {parseStock,physicalStock,isCombo,comboStockLimit,buildComboProducts,parseComboItems};
 export function cartProductLimit(product,cart=[],catalog=[]){return componentCartLimit(product,cart,catalog,orderStockLimit(product));}
 
-const MIN_STOCK = 19;
+const MIN_STOCK = MIN_PHYSICAL_STOCK;
 const BLOCKED_STATUSES = new Set(['OUT OF STOCK', 'MISSING INVENTORY', 'UNAVAILABLE', 'LOW / HIDDEN']);
 const STOPWORDS = new Set(['a', 'an', 'and', 'de', 'el', 'for', 'la', 'le', 'of', 'the']);
 const BRAND_ALIASES = {
@@ -78,10 +78,7 @@ export function searchProducts(products, query = '') {
     .map(({ product }) => product);
 }
 
-function stockOf(product) {
-  const value = product?.stock !== '' && product?.stock != null ? product.stock : product?.inventory;
-  return value === '' || value == null ? NaN : Number(value);
-}
+const stockOf = physicalStock;
 
 function positiveWeight(product, field) {
   const value = Number(product?.[field]);
@@ -94,11 +91,11 @@ function isOrderable(product) {
   const status = String(product?.stock_status || '').trim().toUpperCase();
   if (!Number.isFinite(price) || price <= 0 || BLOCKED_STATUSES.has(status) || isComingSoon(product)) return false;
   const stock = stockOf(product);
-  return Number.isFinite(stock) ? stock >= (isShoe(product)?1:MIN_STOCK) : !isShoe(product)&&status === 'AVAILABLE';
+  return Number.isFinite(stock) && stock >= MIN_STOCK;
 }
 
 export function isComingSoon(product) {
-  return positiveWeight(product, 'coming_soon_weight') < Infinity && !(stockOf(product) >= (isShoe(product)?1:MIN_STOCK));
+  return positiveWeight(product, 'coming_soon_weight') < Infinity && !(stockOf(product) >= MIN_STOCK);
 }
 
 function warehouseCode(value) {
@@ -122,7 +119,7 @@ export function orderStockLimit(product){
     const size=String(product.size||'').trim(),parent=String(product.parent_sku||'').trim().toUpperCase();
     if(!size||!parent||String(product.id||product.sku||'').trim().toUpperCase()!==parent+'-'+size.toUpperCase())return 0;
   }
-  const stock=stockOf(product);return Number.isFinite(stock)?(stock>=(isShoe(product)?1:MIN_STOCK)?Math.floor(stock):0):!isShoe(product)&&String(product.stock_status).toUpperCase()==='AVAILABLE'?Number.MAX_SAFE_INTEGER:0;
+  const stock=stockOf(product);return Number.isFinite(stock)&&stock>=MIN_STOCK?Math.floor(stock):0;
 }
 export function shoeFamily(product){return String(product.parent_sku||product.id||product.sku||'').trim()+'::'+warehouseCode(product.warehouse);}
 export function groupShoeProducts(rows,all=rows){
