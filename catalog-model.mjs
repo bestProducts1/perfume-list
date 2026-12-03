@@ -104,14 +104,18 @@ function warehouseCode(value) {
 
 export function isShoe(product) { return /^[A-Z]+-XZ-/i.test(String(product?.id || product?.sku || product?.name || '').trim()); }
 
+export function isElectronics(product){
+  return product?.product_type==='electronics'||/^[A-Z]+-EL-/i.test(String(product?.id||product?.sku||product?.name||'').trim())||['apple','jbl','dyson'].includes(normalizeText(product?.brand));
+}
+
 export function isGiftSet(product){
-  if(isShoe(product)||isCombo(product))return false;
+  if(isShoe(product)||isCombo(product)||isElectronics(product))return false;
   const id=String(product?.id||product?.sku||product?.name||'');
   const title=String(product?.name||'')+' '+String(product?.caption||'');
   return /^[A-Z]+-LH-/i.test(id)||/\b(sets?|gift\s*box|bundle|combo|combination)\b|组合|套装|礼盒/i.test(title)||/^box$/i.test(title.trim())||/\d+(?:\.\d+)?\s*ml\s*[*×x]\s*\d+/i.test(String(product?.ml||''));
 }
-export function productIdentity(product){return isCombo(product)?comboIdentity(product):isShoe(product)?{product_type:'shoe',parent_sku:String(product?.parent_sku||''),size:String(product?.size||'')}:isGiftSet(product)?{product_type:'set'}:{};}
-export function productSpec(product){return isCombo(product)?`${(product.components||[]).reduce((n,p)=>n+Number(p.quantity||0),0)} pcs / combo`:isShoe(product)?(String(product?.size||'').trim()? 'Size '+String(product.size).trim():'Size details pending'):formatSize(product?.ml);}
+export function productIdentity(product){return isCombo(product)?comboIdentity(product):isElectronics(product)?{product_type:'electronics'}:isShoe(product)?{product_type:'shoe',parent_sku:String(product?.parent_sku||''),size:String(product?.size||'')}:isGiftSet(product)?{product_type:'set'}:{};}
+export function productSpec(product){return isCombo(product)?`${(product.components||[]).reduce((n,p)=>n+Number(p.quantity||0),0)} pcs / combo`:isShoe(product)?(String(product?.size||'').trim()? 'Size '+String(product.size).trim():'Size details pending'):isElectronics(product)?String(product?.ml??'').trim():formatSize(product?.ml);}
 export function orderStockLimit(product){
   if(!product||isComingSoon(product)||!Number.isFinite(Number(product.price))||!(Number(product.price)>0)||BLOCKED_STATUSES.has(String(product.stock_status||'').trim().toUpperCase()))return 0;
   if(isCombo(product))return comboStockLimit(product);
@@ -143,7 +147,8 @@ function categoryMatches(product, category) {
   if(isCombo(product))return category==='All'||category==='Combo';
   if(category==='Combo')return false;
   if(category==='Shoes')return isShoe(product);
-  if(isShoe(product)&&['Men','Women','Unisex','GiftSets'].includes(category))return false;
+  if(category==='Electronics')return isElectronics(product);
+  if((isShoe(product)||isElectronics(product))&&['Men','Women','Unisex','GiftSets'].includes(category))return false;
   const gender = normalizeText(product.gender || product.target);
   if (category === 'Men' || category === 'Women' || category === 'Unisex') return gender === normalizeText(category);
   if(category==='GiftSets')return isGiftSet(product);
@@ -163,7 +168,7 @@ export function selectProducts(products, filters = {}) {
       category === 'HotSelling' || category === 'NewArrival' ? orderable :
         orderable || (filters.stockOnly === false && isComingSoon(product));
     if (!eligible || !categoryMatches(product, category)) return false;
-    if(category!=='Shoes'&&category!=='Combo'){
+    if(!['Shoes','Combo','Electronics'].includes(category)){
       const selected=seasonLabel(filters.season),actual=seasonLabel(product.season);
       if(selected&&selected!=='all'&&actual!==selected&&!(actual==='Year-round'&&['Spring / Summer','Fall / Winter'].includes(selected)))return false;
       if(filters.occasion&&filters.occasion!=='all'&&!productOccasions(product).some(value=>normalizeText(value)===normalizeText(filters.occasion)))return false;
@@ -175,6 +180,9 @@ export function selectProducts(products, filters = {}) {
     if (priceRange === 'under30' && !(price < 30)) return false;
     if (priceRange === '30to40' && !(price >= 30 && price <= 40)) return false;
     if (priceRange === 'over40' && !(price > 40)) return false;
+    if (priceRange === 'under50' && !(price < 50)) return false;
+    if (priceRange === '50to100' && !(price >= 50 && price <= 100)) return false;
+    if (priceRange === 'over100' && !(price > 100)) return false;
     if (priceRange === 'under150' && !(price < 150)) return false;
     if (priceRange === '150to200' && !(price >= 150 && price <= 200)) return false;
     if (priceRange === 'over200' && !(price > 200)) return false;

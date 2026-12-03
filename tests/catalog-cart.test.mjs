@@ -1725,8 +1725,8 @@ test('SKU handoff helper loads before product data and its receiver cache versio
   const html = source('index.html');
   assert.match(html, /inquiry-sync\.js\?v=20261009-manual-sku-sync/);
   assert.ok(html.indexOf('inquiry-sync.js') < html.indexOf('db.js'));
-  assert.match(html, /app\.mjs\?v=20261106-combos/);
-  assert.match(html, /db\.js\?v=20261106-combos-feeds/);
+  assert.match(html, /app\.mjs\?v=20261203-electronics/);
+  assert.match(html, /db\.js\?v=20261203-electronics/);
 });
 
 test('a SKU handoff replaces the scoped order with exact own warehouse products and own quote metadata', () => {
@@ -2209,4 +2209,25 @@ test('checkout fails closed on any live feed failure even with fresh and fallbac
   assert.deepEqual(keys.map(key=>c.memory.get(key)),savedCache);
   assert.equal(c.evaluate('state.checking'),false);assert.equal(c.element('checkout-button').disabled,false);
  }
+});
+
+
+test('electronics category clears fragrance filters, offers all electronic brands and resets price ranges',()=>{
+ const c=createContext(),s=c.sandbox;
+ s.perfumeDB=[product(),...['Apple','JBL','Dyson'].map((brand,i)=>product({id:'TX-EL-ITEM-'+i,name:brand+' device',brand,ml:'',price:[24,59,199][i],stock:20}))];s.renderHome();
+ c.evaluate("state.filters.season='Fall / Winter';state.filters.occasion='Office';state.filters.priceRange='under30';state.filters.brand='Bond No. 9'");
+ s.chooseCategory('Electronics',false);
+ assert.equal(c.element('fragrance-filters').hidden,true);assert.equal(c.evaluate('state.filters.season'),'all');assert.equal(c.evaluate('state.filters.occasion'),'all');assert.equal(c.evaluate('state.filters.brand'),'all');assert.equal(c.evaluate('state.filters.priceRange'),'any');
+ assert.match(c.element('price-filter').innerHTML,/under50/);for(const brand of ['Apple','JBL','Dyson'])assert.ok(c.element('brand-filter').innerHTML.includes(brand));
+ assert.doesNotMatch(c.element('brand-filter').innerHTML,/Bond No. 9/);assert.match(c.element('products').innerHTML,/TX-EL-ITEM-0/);assert.doesNotMatch(c.element('products').innerHTML,/New York Nights/);
+ s.chooseCategory('All',false);assert.equal(c.element('fragrance-filters').hidden,false);assert.match(c.element('price-filter').innerHTML,/under30/);assert.doesNotMatch(c.element('price-filter').innerHTML,/under50/);
+});
+
+test('electronics participate in each storefront tier and persist through fresh checkout as electronics',async()=>{
+ const c=createContext(),s=c.sandbox,p=product({id:'TX-EL-C6-BLACK',brand:'JBL',name:'JBL Charge 6 black',stock:20,ml:'',price:59});
+ s.perfumeDB=[p];s.addToOrder(s.cartStockKey(p.id,p.warehouse));assert.equal(c.cart()[0].product_type,'electronics');assert.equal(s.setProductQuantity(s.cartStockKey(p.id,p.warehouse),'11'),true);
+ const summary=model.getOrderSummary(c.cart(),site.tiers,s.perfumeDB);assert.equal(summary.discountQty,11);assert.ok(summary.discountAmount>0);
+ s.renderDetail(p);assert.doesNotMatch(c.element('product-detail').innerHTML,/No volume discount|scent-profile|For Men|100ml/);assert.match(c.element('product-detail').innerHTML,/eligible perfumes and electronics/);
+ s.fetch=async()=>({ok:true,text:async()=>csvFor(p)});await s.checkout();assert.ok(s.location.href.startsWith('https://wa.me/'+site.whatsapp+'?text='));
+ const message=decodeURIComponent(s.location.href);assert.ok(message.includes(p.id+' × 11'));assert.ok(message.includes('$'+summary.totalAmount.toFixed(2)));assert.ok(message.includes('Discount-eligible items: 11'));
 });

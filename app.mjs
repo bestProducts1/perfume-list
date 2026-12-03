@@ -1,6 +1,6 @@
-import {parseStock,isCombo,buildComboProducts,cartProductLimit,selectProducts,isGiftSet,productIdentity,productSpec,orderStockLimit,shoeFamily,groupShoeProducts,isShoe,seasonLabel,productOccasions,isComingSoon,formatSize,getOrderSummary,normalizeText,validateOrderQuantity,getWarehouseSummaries} from './catalog-model.mjs?v=20261106-combos';
+import {parseStock,isElectronics,isCombo,buildComboProducts,cartProductLimit,selectProducts,isGiftSet,productIdentity,productSpec,orderStockLimit,shoeFamily,groupShoeProducts,isShoe,seasonLabel,productOccasions,isComingSoon,formatSize,getOrderSummary,normalizeText,validateOrderQuantity,getWarehouseSummaries} from './catalog-model.mjs?v=20261203-electronics';
 
-window.CatalogProductPolicy={parseStock,isCombo,combos:buildComboProducts,cartLimit:cartProductLimit,summary:getOrderSummary,stockLimit:orderStockLimit,identity:productIdentity,spec:productSpec};
+window.CatalogProductPolicy={parseStock,isElectronics,isCombo,combos:buildComboProducts,cartLimit:cartProductLimit,summary:getOrderSummary,stockLimit:orderStockLimit,identity:productIdentity,spec:productSpec};
 
 const $ = (id) => document.getElementById(id);
 const cents = (value) => Math.round((Number(value || 0) + Number.EPSILON) * 100);
@@ -13,7 +13,7 @@ const tierSchedule = CATALOG_DISCOUNT_TIERS;
 const storefront = window.STOREFRONT_CONFIG;
 const shippingNote = storefront.freeShipping ? 'Free shipping on every order.' : 'Product total excludes shipping.';
 const layoutKey = `bestProducts1${storefront.siteId}LayoutV1`;
-const categoryNames = {All:'All',Men:'Men',Women:'Women',Unisex:'Unisex',GiftSets:'Gift sets',HotSelling:'Best sellers',NewArrival:'New arrivals',ComingSoon:'Coming soon',Shoes:'Shoes',Combo:'Combo'};
+const categoryNames = {All:'All',Men:'Men',Women:'Women',Unisex:'Unisex',GiftSets:'Gift sets',HotSelling:'Best sellers',NewArrival:'New arrivals',ComingSoon:'Coming soon',Shoes:'Shoes',Combo:'Combo',Electronics:'Electronics'};
 const defaults = {category:'All',warehouse:'all',brand:'all',priceRange:'any',sort:'popular',query:'',stockOnly:true,season:'all',occasion:'all'};
 const state = {filters:{...defaults},view:'grid',limit:24,detailId:null,shoeSelected:null,checking:false,confirm:null,loaded:false};
 try {state.view=localStorage.getItem(layoutKey)==='list'?'list':'grid';} catch {}
@@ -239,10 +239,10 @@ function updateProductCards(){
 
 function scentCardHtml(product){
   const profile=String(product.scent_profile||'').trim();
-  return !isShoe(product)&&profile?`<p class="product-scent" title="${esc(profile)}">${esc(profile)}</p>`:'';
+  return !isShoe(product)&&!isElectronics(product)&&profile?`<p class="product-scent" title="${esc(profile)}">${esc(profile)}</p>`:'';
 }
 function fragranceDetailHtml(product){
-  if(isShoe(product)||isCombo(product))return '';
+  if(isShoe(product)||isCombo(product)||isElectronics(product))return '';
   const profile=String(product.scent_profile||'').trim(),season=seasonLabel(product.season),occasions=productOccasions(product);
   if(!profile&&!season&&!occasions.length)return '';
   return `<section class="fragrance-details" aria-label="Fragrance profile">${profile?`<div><h3>Scent profile</h3><p>${esc(profile)}</p></div>`:''}${season?`<div><h3>Season</h3><span class="fragrance-chip">${esc(season)}</span></div>`:''}${occasions.length?`<div><h3>Occasions</h3><div class="fragrance-chips">${occasions.map(value=>`<span class="fragrance-chip">${esc(value)}</span>`).join('')}</div></div>`:''}</section>`;
@@ -251,7 +251,7 @@ function productCard(product){
   const soon=isComingSoon(product);
   const added=quantityInCart(product);
   let label=soon?'Coming soon':Number(product.new_arrival_weight)>0?'New arrival':Number(product.hot_selling_weight)>0?'Best seller':'';
-  return `<article class="product-card" data-product-id="${esc(product.id)}" data-stock-key="${esc(stockKey(product))}"><button class="product-photo" type="button" data-action="open-product" data-id="${esc(stockKey(product))}" aria-label="View ${esc(product.name)}">${imageHtml(product)}${label?`<span class="product-image-label ${soon?'soon':''}">${label}</span>`:''}</button><div class="product-info"><button class="product-title" type="button" data-action="open-product" data-id="${esc(stockKey(product))}"><span>${esc(product.name)}</span></button>${scentCardHtml(product)}<p class="product-size">${isCombo(product)?esc(productSpec(product)):isShoe(product)?'Shoes':esc(formatSize(product.ml))}</p><div class="product-meta"><span class="sku">${esc(isShoe(product)?product.parent_sku||product.id:product.id)}</span><strong class="product-price">${Number(product.price)>0?money(product.price):'Price pending'}</strong></div><div class="product-actions">${productActionsHtml(product)}</div><p class="in-order">${added?`${added} in your order`:''}</p></div></article>`;
+  return `<article class="product-card" data-product-id="${esc(product.id)}" data-stock-key="${esc(stockKey(product))}"><button class="product-photo" type="button" data-action="open-product" data-id="${esc(stockKey(product))}" aria-label="View ${esc(product.name)}">${imageHtml(product)}${label?`<span class="product-image-label ${soon?'soon':''}">${label}</span>`:''}</button><div class="product-info"><button class="product-title" type="button" data-action="open-product" data-id="${esc(stockKey(product))}"><span>${esc(product.name)}</span></button>${scentCardHtml(product)}<p class="product-size">${isCombo(product)?esc(productSpec(product)):isShoe(product)?'Shoes':isElectronics(product)?'Electronics':esc(formatSize(product.ml))}</p><div class="product-meta"><span class="sku">${esc(isShoe(product)?product.parent_sku||product.id:product.id)}</span><strong class="product-price">${Number(product.price)>0?money(product.price):'Price pending'}</strong></div><div class="product-actions">${productActionsHtml(product)}</div><p class="in-order">${added?`${added} in your order`:''}</p></div></article>`;
 }
 
 function renderProducts(){
@@ -264,8 +264,8 @@ function renderProducts(){
   $('products').setAttribute('aria-busy','false');
   $('products').innerHTML=visible.length?visible.map(productCard).join(''):`<div class="empty-state">${icon('search')}<h3>No products found</h3><p>Try another brand, warehouse or search.</p><button class="secondary-button" type="button" data-action="reset-filters">Clear filters</button></div>`;
   const noun=state.filters.category==='Combo'?'combos':state.filters.category==='Shoes'?'shoes':'products';
-  $('collection-title').textContent=state.filters.category==='Combo'?'Find your perfect combo':state.filters.category==='Shoes'?'Find your next pair':'Find your next favorite';
-  $('fragrance-filters').hidden=['Shoes','Combo'].includes(state.filters.category);
+  $('collection-title').textContent=state.filters.category==='Combo'?'Find your perfect combo':state.filters.category==='Shoes'?'Find your next pair':state.filters.category==='Electronics'?'Explore electronics':'Find your next favorite';
+  $('fragrance-filters').hidden=['Shoes','Combo','Electronics'].includes(state.filters.category);
   $('results-count').textContent=`${all.length} ${noun}`;
   $('showing-count').textContent=all.length?`Showing ${visible.length} of ${all.length} ${noun}`:'';
   $('load-more').hidden=visible.length>=all.length;
@@ -298,7 +298,7 @@ function populateFilters(){
 
 function populateFragranceFilters(){
   const seasons=['Spring / Summer','Fall / Winter','Year-round'];
-  const occasions=[...new Set(products().filter(p=>!isShoe(p)).flatMap(productOccasions))].sort((a,b)=>a.localeCompare(b));
+  const occasions=[...new Set(products().filter(p=>!isShoe(p)&&!isElectronics(p)).flatMap(productOccasions))].sort((a,b)=>a.localeCompare(b));
   for(const [id,values] of [['season',seasons],['occasion',occasions]]){
     $(id+'-filter').innerHTML=`<option value="all">All ${id==='season'?'seasons':'occasions'}</option>`+values.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('');
     if(!values.includes(state.filters[id]))state.filters[id]='all';
@@ -306,7 +306,7 @@ function populateFragranceFilters(){
   }
 }
 function populateBrands(){
-  const all=selectProducts(products(),{...defaults,category:['Shoes','Combo'].includes(state.filters.category)?state.filters.category:'All',warehouse:state.filters.warehouse,stockOnly:false});
+  const all=selectProducts(products(),{...defaults,category:['Shoes','Combo','Electronics'].includes(state.filters.category)?state.filters.category:'All',warehouse:state.filters.warehouse,stockOnly:false});
   const brandNames=new Map();
   all.forEach(product=>[product.brand,...(product.components||[]).map(p=>p.brand)].forEach(value=>{const name=String(value||'').trim(),key=normalizeText(name);if(key&&!brandNames.has(key))brandNames.set(key,name);}));
   const brands=[...brandNames.values()].sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base'}));
@@ -338,11 +338,12 @@ function resetFilters(){
 
 function chooseCategory(category,scroll=true){
   if(!categoryNames[category])return;
-  const switchType=(state.filters.category==='Shoes')!==(category==='Shoes');
+  const type=value=>['Shoes','Electronics'].includes(value)?value:'fragrance';
+  const switchType=type(state.filters.category)!==type(category);
   state.filters.category=category;state.limit=24;
   if(switchType){state.filters.brand='all';state.filters.priceRange='any';$('price-filter').value='any';}
-  if(['Shoes','Combo'].includes(category)){state.filters.season='all';state.filters.occasion='all';state.filters.brand='all';}
-  const priceOptions=category==='Shoes'?[['any','Any price'],['under150','Under $150'],['150to200','$150–$200'],['over200','Over $200']]:[['any','Any price'],['under30','Under $30'],['30to40','$30–$40'],['over40','Over $40']];
+  if(['Shoes','Combo','Electronics'].includes(category)){state.filters.season='all';state.filters.occasion='all';state.filters.brand='all';}
+  const priceOptions=category==='Electronics'?[['any','Any price'],['under50','Under $50'],['50to100','$50–$100'],['over100','Over $100']]:category==='Shoes'?[['any','Any price'],['under150','Under $150'],['150to200','$150–$200'],['over200','Over $200']]:[['any','Any price'],['under30','Under $30'],['30to40','$30–$40'],['over40','Over $40']];
   $('price-filter').innerHTML=priceOptions.map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
   $('price-filter').value=state.filters.priceRange;
   populateBrands();populateFragranceFilters();
@@ -460,7 +461,7 @@ function updateOrderUI(){
   $('mobile-order-total').textContent=money(summary.totalAmount);
   $('mobile-order-quantity').textContent=`${summary.qty} ${summary.qty===1?'item':'items'} · ${storefront.freeShipping?'free shipping':'excl. shipping'}`;
   $('mobile-order-savings').hidden=summary.discountPercent<=0;
-  $('mobile-order-savings').textContent=summary.discountPercent>0?`${window.formatDiscountPercent(summary.discountPercent)}% off${summary.fullPriceQty?' eligible perfumes':''} · Saved ${money(summary.discountAmount)}`:'';
+  $('mobile-order-savings').textContent=summary.discountPercent>0?`${window.formatDiscountPercent(summary.discountPercent)}% off${summary.fullPriceQty?' eligible items':''} · Saved ${money(summary.discountAmount)}`:'';
   document.body.classList.toggle('has-order',summary.qty>0);
   updateProductCards();
   if($('cart-dialog').open)renderCart();
@@ -474,7 +475,7 @@ function detailOrderActionsHtml(product){
   }
   const soon=isComingSoon(product);
   const added=quantityInCart(product);
-  return `${soon?`<button type="button" class="primary-button detail-add" disabled>Arriving soon</button>`:added?`<div class="detail-quantity"><span>Quantity in order</span>${stepper(product)}</div><button type="button" class="primary-button detail-continue" data-action="close-product">Continue shopping ${icon('arrow-right')}</button>`:`<button type="button" class="primary-button detail-add" data-action="add" data-id="${esc(stockKey(product))}" ${remainingStock(product)<=0||state.checking?'disabled':''}>${icon('shopping-cart')}Add to order</button>`}<p class="detail-note">${soon?'This item will be available to order after it arrives.':`${isCombo(product)||isShoe(product)||isGiftSet(product)?'Full price · No volume discount.':'Volume discounts apply to eligible perfumes only.'} Shipping: ${esc(storefront.shippingLabel)}.`}</p>${added?`<p class="in-order">${added} in your order</p>`:''}`;
+  return `${soon?`<button type="button" class="primary-button detail-add" disabled>Arriving soon</button>`:added?`<div class="detail-quantity"><span>Quantity in order</span>${stepper(product)}</div><button type="button" class="primary-button detail-continue" data-action="close-product">Continue shopping ${icon('arrow-right')}</button>`:`<button type="button" class="primary-button detail-add" data-action="add" data-id="${esc(stockKey(product))}" ${remainingStock(product)<=0||state.checking?'disabled':''}>${icon('shopping-cart')}Add to order</button>`}<p class="detail-note">${soon?'This item will be available to order after it arrives.':`${isCombo(product)||isShoe(product)||isGiftSet(product)?'Full price · No volume discount.':'Volume discounts apply to eligible perfumes and electronics.'} Shipping: ${esc(storefront.shippingLabel)}.`}</p>${added?`<p class="in-order">${added} in your order</p>`:''}`;
 }
 
 function updateDetailOrderActions(product){
@@ -499,6 +500,7 @@ function updateDetailOrderActions(product){
 }
 
 function detailGenderHtml(product){
+  if(isElectronics(product))return '';
   const gender=normalizeText(product.gender||product.target);
   const label=['Men','Women','Unisex'].find(value=>normalizeText(value)===gender);
   if(!label)return '';
@@ -564,7 +566,7 @@ function updateWarehouseHeadings(cart){
 function cartSummaryHtml(summary){
   const percent=window.formatDiscountPercent(summary.discountPercent);
   const next=tierSchedule.find(tier=>tier.min>summary.discountQty);
-  return `<h3>Order summary</h3><div class="summary-line"><span>Items (${summary.qty})</span><span>${money(summary.subtotal)}</span></div>${summary.fullPriceQty?`<div class="summary-line"><span>Eligible perfumes (${summary.discountQty})</span><span>${money(summary.discountSubtotal)}</span></div><div class="summary-line"><span>Full-price items (${summary.fullPriceQty})</span><span>${money(summary.fullPriceSubtotal)}</span></div>`:''}<div class="summary-line"><span>Volume discount (${percent}%)</span><span class="discount-value">−${money(summary.discountAmount)}</span></div><div class="summary-line total"><span>${storefront.freeShipping?'Total amount':'Product total'}</span><span>${money(summary.totalAmount)}</span></div><div class="summary-line shipping"><span>Shipping</span><span>${esc(storefront.shippingLabel)}</span></div><div class="discount-note">${next?`Add ${next.min-summary.discountQty} more ${next.min-summary.discountQty===1?'item':'items'} for ${window.formatDiscountPercent(next.percent)}% off eligible perfumes.`:'Your maximum eligible perfume discount is applied.'}<br>Shoes, gift sets and combos stay full price and do not count toward discount tiers.<br>${shippingNote}</div>`;
+  return `<h3>Order summary</h3><div class="summary-line"><span>Items (${summary.qty})</span><span>${money(summary.subtotal)}</span></div>${summary.fullPriceQty?`<div class="summary-line"><span>Eligible items (${summary.discountQty})</span><span>${money(summary.discountSubtotal)}</span></div><div class="summary-line"><span>Full-price items (${summary.fullPriceQty})</span><span>${money(summary.fullPriceSubtotal)}</span></div>`:''}<div class="summary-line"><span>Volume discount (${percent}%)</span><span class="discount-value">−${money(summary.discountAmount)}</span></div><div class="summary-line total"><span>${storefront.freeShipping?'Total amount':'Product total'}</span><span>${money(summary.totalAmount)}</span></div><div class="summary-line shipping"><span>Shipping</span><span>${esc(storefront.shippingLabel)}</span></div><div class="discount-note">${next?`Add ${next.min-summary.discountQty} more ${next.min-summary.discountQty===1?'item':'items'} for ${window.formatDiscountPercent(next.percent)}% off eligible items.`:'Your maximum eligible item discount is applied.'}<br>Shoes, gift sets and combos stay full price and do not count toward discount tiers.<br>${shippingNote}</div>`;
 }
 
 function renderCart(){
@@ -638,7 +640,7 @@ function composeOrder(cart){
     });
     text+='\n';
   });
-  text+=`----------------------------\nLV Quantity: ${summary.lvQty}\nOther Quantity: ${summary.otherQty}\n*Total Quantity: ${summary.qty} pcs*\n----------------------------\nDiscount-eligible perfumes: ${summary.discountQty} pcs\nFull-price items: ${summary.fullPriceQty} pcs\nSubtotal: ${money(summary.subtotal)}\nDiscount (${window.formatDiscountPercent(summary.discountPercent)}%): -${money(summary.discountAmount)}\nShoes, gift sets and combos are excluded from volume discounts.\nShipping: ${storefront.shippingLabel}\n*${storefront.freeShipping?'Total Amount':'Total Amount (excl. shipping)'}:* ${money(summary.totalAmount)}`;
+  text+=`----------------------------\nLV Quantity: ${summary.lvQty}\nOther Quantity: ${summary.otherQty}\n*Total Quantity: ${summary.qty} pcs*\n----------------------------\nDiscount-eligible items: ${summary.discountQty} pcs\nFull-price items: ${summary.fullPriceQty} pcs\nSubtotal: ${money(summary.subtotal)}\nDiscount (${window.formatDiscountPercent(summary.discountPercent)}%): -${money(summary.discountAmount)}\nShoes, gift sets and combos are excluded from volume discounts.\nShipping: ${storefront.shippingLabel}\n*${storefront.freeShipping?'Total Amount':'Total Amount (excl. shipping)'}:* ${money(summary.totalAmount)}`;
   return text;
 }
 

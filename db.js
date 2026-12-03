@@ -317,7 +317,7 @@ function buildWhatsAppOrderMessage(items, discountTiers) {
   message += `Other Quantity: ${otherCount}\n`;
   message += `*Total Quantity: ${totalQty} pcs*\n`;
   message += `----------------------------\n`;
-  message += `Discount-eligible perfume quantity: ${policySummary.discountQty} pcs\n`;
+  message += `Discount-eligible item quantity: ${policySummary.discountQty} pcs\n`;
   message += `Full-price items: ${policySummary.fullPriceQty} pcs\n`;
   message += `Subtotal: $${subtotal.toFixed(2)}\n`;
   message += `Discount (${formatDiscountPercent(discountPercent)}%): -$${discountAmount.toFixed(2)}\n`;
