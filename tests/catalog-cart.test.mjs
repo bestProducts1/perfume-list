@@ -9,9 +9,9 @@ const source = (file) => fs.readFileSync(new URL(file, root), 'utf8');
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const isCatalog = root.pathname.endsWith('/catalog/');
 const site = isCatalog ? {
-  id: 'catalog', gid: 0, whatsapp: '17253041220', shipping: 'Calculated Separately', freeShipping: false,
-  sheet: '2PACX-1vSaFTXofUSG63pjWela7csIA57AcA6rqrhb26_p_NKQ73P8ofYD3Ec4JDqGPVEUv6Fe3HWDpsj8ldaE',
-  cache: 'perfumeDB_BestProducts_Catalog_Data_V18_StrictStock',
+  id: 'catalog', gid: 1967485424, whatsapp: '17253041220', shipping: 'Calculated Separately', freeShipping: false,
+  sheet: '2PACX-1vRFWYImNbJ0ao5z0VDk_VZwhOP1pnY2UZdFuwxtYOvKaNfEX4sInJh7uk-MlRSH9kffdZ5TjzhudLao',
+  cache: 'perfumeDB_BestProducts_Catalog_Data_V19_ElectronicsSheet',
   tiers: [
     { min: 1, max: 10, percent: 0 }, { min: 11, max: 20, percent: .035 },
     { min: 21, max: 40, percent: .08 }, { min: 41, max: Infinity, percent: .12 },
@@ -19,7 +19,7 @@ const site = isCatalog ? {
 } : {
   id: 'perfume-list', gid: 1967485424, whatsapp: '16232027321', shipping: 'FREE', freeShipping: true,
   sheet: '2PACX-1vRFWYImNbJ0ao5z0VDk_VZwhOP1pnY2UZdFuwxtYOvKaNfEX4sInJh7uk-MlRSH9kffdZ5TjzhudLao',
-  cache: 'perfumeDB_BestProducts_PerfumeList_Data_V18_StrictStock',
+  cache: 'perfumeDB_BestProducts_PerfumeList_Data_V19_ElectronicsSheet',
   tiers: [
     { min: 1, max: 1, percent: 0 }, { min: 2, max: 2, percent: .03 },
     { min: 3, max: 4, percent: .05 }, { min: 5, max: 9, percent: .08 },
@@ -36,28 +36,28 @@ const item = (overrides = {}) => ({
   name: 'TX-A055', warehouse: 'TX', caption: 'TX-A055 - New York Nights',
   brand: 'Bond No. 9', price: 33, quantity: 1, ml: '100', img: 'photo.webp', ...overrides,
 });
-const csvFor = (p) => `id,warehouse,name,stock,price,ml,brand\n${p.id},${p.warehouse},${p.name},${p.stock},${p.price},${p.ml},${p.brand}`;
+const csvFor = (p) => `id,warehouse,name,stock,price,ml,brand,price_catalog\n${p.id},${p.warehouse},${p.name},${p.stock},${p.price},${p.ml},${p.brand},${p.price}`;
 
 const comboRow={sku:'TX-CB-001',name:'Two Fragrance Combo',items:'TX-A055*2+TX-A056*1',price_catalog:'80',price_perfume_list:'100',image_url:''};
 const comboFixture=s=>{const parts=[product({stock:19}),product({id:'TX-A056',stock:40})];const combo=model.buildComboProducts([comboRow],parts,site.id)[0];s.perfumeDB=[...parts,combo];return {parts,combo,make:(p,q)=>({...model.productIdentity(p),...item({name:p.id,caption:p.id+' - '+p.name,price:p.price,ml:p.ml||'',quantity:q})})};};
 
-test('all three inventory requests start together before any feed completes',async()=>{
+test('all four inventory requests start together before any feed completes',async()=>{
  const c=createContext(),s=c.sandbox,started=[],releases=[];
  const fetcher=body=>url=>new Promise(resolve=>{started.push(url);releases.push(()=>resolve({ok:true,text:async()=>body}));});
- s.fetch=fetcher(csvFor(product()));s.shoeFeed=fetcher('sku,parent_sku,name,size,stock,price\n');s.comboFeed=fetcher('sku,name,items,price_catalog,price_perfume_list,image_url\n');
- const pending=s.fetchLatestProductData();assert.equal(started.length,3);for(const release of releases)release();await pending;
+ s.fetch=fetcher(csvFor(product()));s.shoeFeed=fetcher('sku,parent_sku,name,size,stock,price\n');s.comboFeed=fetcher('sku,name,items,price_catalog,price_perfume_list,image_url\n');s.electronicsFeed=fetcher('sku,brand,name,price_catalog,price_perfume_list,stock,image_url,sku2\n');
+ const pending=s.fetchLatestProductData();assert.equal(started.length,4);for(const release of releases)release();await pending;
 });
 
 test('combo feed materializes own prices and a failed combo refresh never replaces the complete inventory',async()=>{
  const c=createContext(),s=c.sandbox;
- s.fetch=async()=>({ok:true,text:async()=>csvFor(product({stock:19}))+'\nTX-A056,TX,Second,40,33,100,Creed'});
+ s.fetch=async()=>({ok:true,text:async()=>csvFor(product({stock:19}))+'\nTX-A056,TX,Second,40,33,100,Creed,33'});
  s.comboFeed=async()=>({ok:true,text:async()=> 'sku,name,items,price_catalog,price_perfume_list,image_url\nTX-CB-001,Two Fragrance Combo,TX-A055*2+TX-A056*1,80,100,'});
  const result=await s.fetchLatestProductData(),combo=result.find(model.isCombo);assert.equal(combo.price,site.id==='catalog'?80:100);assert.equal(s.getOrderStockLimit(combo),9);
  const saved=JSON.stringify(result);s.comboFeed=async()=>({ok:false});await assert.rejects(()=>s.fetchLatestProductData());assert.equal(JSON.stringify(s.perfumeDB),saved);
 });
 test('a priced combo does not require its physical components to have standalone selling prices',async()=>{
  const c=createContext(),s=c.sandbox;
- s.fetch=async()=>({ok:true,text:async()=>csvFor(product({stock:19,price:''}))+'\nTX-A056,TX,Second,40,33,100,Creed'});
+ s.fetch=async()=>({ok:true,text:async()=>csvFor(product({stock:19,price:''}))+'\nTX-A056,TX,Second,40,33,100,Creed,33'});
  s.comboFeed=async()=>({ok:true,text:async()=> 'sku,name,items,price_catalog,price_perfume_list,image_url\nTX-CB-001,Two Fragrance Combo,TX-A055*1+TX-A056*1,80,100,'});
  const rows=await s.fetchLatestProductData();assert.equal(s.getOrderStockLimit(rows.find(model.isCombo)),19);assert.equal(model.selectProducts(rows,{category:'Combo'}).length,1);
  assert.equal(model.selectProducts(rows,{category:'All'}).some(p=>p.id==='TX-A055'),false);
@@ -276,7 +276,8 @@ function createContext({ initialStorage = [], sharedStorage, storefrontId = site
   let productFetch=sandbox.fetch;
   sandbox.shoeFeed=async()=>({ok:true,text:async()=> 'sku,parent_sku,name,size,stock,price\n'});
   sandbox.comboFeed=async()=>({ok:true,text:async()=> 'sku,name,items,price_catalog,price_perfume_list,image_url\n'});
-  Object.defineProperty(sandbox,'fetch',{get:()=>((url,options)=>String(url).includes('gid=531106001')?sandbox.shoeFeed(url,options):String(url).includes('gid=826113014')?sandbox.comboFeed(url,options):productFetch(url,options)),set:fn=>{productFetch=fn;}});
+  sandbox.electronicsFeed=async()=>({ok:true,text:async()=> 'sku,brand,name,price_catalog,price_perfume_list,stock,image_url,sku2\n'});
+  Object.defineProperty(sandbox,'fetch',{get:()=>((url,options)=>String(url).includes('gid=612031028')?sandbox.electronicsFeed(url,options):String(url).includes('gid=531106001')?sandbox.shoeFeed(url,options):String(url).includes('gid=826113014')?sandbox.comboFeed(url,options):productFetch(url,options)),set:fn=>{productFetch=fn;}});
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(source('storefront-config.js'), sandbox, { filename: 'storefront-config.js' });
@@ -620,7 +621,7 @@ test('coming soon products are weighted, visible in details and never purchasabl
   assert.deepEqual(cart(), []);
   s.fetch = async () => ({
     ok: true,
-    text: async () => 'id,warehouse,name,stock,price,ml,brand,coming_soon_weight\nTX-C1,TX,Preview,0,,100,Brand,1',
+    text: async () => 'id,warehouse,name,stock,price,ml,brand,coming_soon_weight,price_catalog\nTX-C1,TX,Preview,0,,100,Brand,1,',
   });
   const [pendingPrice] = await s.fetchLatestProductData();
   assert.equal(pendingPrice.price, '');
@@ -1725,8 +1726,8 @@ test('SKU handoff helper loads before product data and its receiver cache versio
   const html = source('index.html');
   assert.match(html, /inquiry-sync\.js\?v=20261009-manual-sku-sync/);
   assert.ok(html.indexOf('inquiry-sync.js') < html.indexOf('db.js'));
-  assert.match(html, /app\.mjs\?v=20261203-electronics/);
-  assert.match(html, /db\.js\?v=20261203-electronics/);
+  assert.match(html, /app\.mjs\?v=20261203-electronics-sheet/);
+  assert.match(html, /db\.js\?v=20261203-electronics-sheet/);
 });
 
 test('a SKU handoff replaces the scoped order with exact own warehouse products and own quote metadata', () => {
@@ -2116,7 +2117,7 @@ test('restored carts cannot increase, re-enter or send items whose freshly verif
   const c=createContext(),s=c.sandbox,p=product({...extra,stock:bad,inventory:999,stock_status:'AVAILABLE'});
   s.perfumeDB=[p];c.setCart([{...item({name:p.id,caption:p.id+' - '+p.name,ml:p.ml,quantity:1}),...model.productIdentity(p),stock:1000,stock_status:'AVAILABLE'}]);
   s.openCart();s.updateCartQuantity(0,1);assert.equal(c.cart()[0].quantity,1);assert.equal(s.setProductQuantity(s.cartStockKey(p.id,p.warehouse),'2'),false);
-  s.fetch=async()=>({ok:true,text:async()=> 'sku,name,stock,inventory,price,ml,parent_sku,size,stock_status\n'+[p.id,p.name,bad,999,p.price,p.ml,p.parent_sku||'',p.size||'','AVAILABLE'].join(',')});
+  s.fetch=async()=>({ok:true,text:async()=> 'sku,name,stock,inventory,price,ml,parent_sku,size,stock_status,price_catalog\n'+[p.id,p.name,bad,999,p.price,p.ml,p.parent_sku||'',p.size||'','AVAILABLE',p.price].join(',')});
   s.shoeFeed=async()=>({ok:true,text:async()=> 'sku,parent_sku,name,size,stock,price\n'});
   // For shoe scenarios the real shoe feed supplies the record, while a valid
   // unrelated fragrance keeps the primary product feed complete.
@@ -2139,7 +2140,7 @@ test('fresh checkout catches stock dropping after an old cart was displayed as p
 });
 
 test('new inventory cache namespace bypasses older stock coercions without clearing the scoped cart',async()=>{
- const c=createContext(),s=c.sandbox,oldKey=site.cache.replace('_V18_StrictStock','_V17_Combos');
+ const c=createContext(),s=c.sandbox,oldKey=site.cache.replace('_V19_ElectronicsSheet','_V18_StrictStock');
  c.memory.set(oldKey,JSON.stringify([product({stock:999})]));c.memory.set(oldKey.replace('_Data_','_Time_'),String(Date.now()));c.setCart([item()]);
  let requests=0;s.fetch=async()=>{requests++;return {ok:true,text:async()=>csvFor(product({stock:18}))};};
  await s.initProductData();assert.equal(requests,1);assert.equal(s.perfumeDB[0].stock,18);assert.equal(s.getOrderStockLimit(s.perfumeDB[0]),0);assert.equal(c.cart().length,1);
@@ -2163,7 +2164,7 @@ test('fresh WhatsApp validation accepts quantity one at physical stock 19 and 20
 
 test('a missing inventory column with AVAILABLE never validates a restored cart for an inquiry',async()=>{
  const c=createContext(),s=c.sandbox;c.setCart([item()]);
- s.fetch=async()=>({ok:true,text:async()=> 'sku,name,price,ml,stock_status\nTX-A055,New York Nights,33,100,AVAILABLE'});
+ s.fetch=async()=>({ok:true,text:async()=> 'sku,name,price,ml,stock_status,price_catalog\nTX-A055,New York Nights,33,100,AVAILABLE,33'});
  await s.checkout();assert.equal(s.location.href,'index.html');assert.match(c.element('confirm-message').textContent,/removed/);
  c.approve();assert.equal(c.cart().length,0);
 });
@@ -2179,9 +2180,9 @@ test('shoe size choices show availability without exposing inventory quantities'
 });
 
 test('checkout fails closed on any live feed failure even with fresh and fallback product caches',async()=>{
- for(const feed of ['Products','Shoes','Combos'])for(const failure of ['network','HTTP 503','invalid CSV','timeout']){
+ for(const feed of ['Products','Shoes','Combos','Electronics'])for(const failure of ['network','HTTP 503','invalid CSV','timeout']){
   const c=createContext(),s=c.sandbox,p=product({stock:99});
-  const bodies={Products:csvFor(p),Shoes:'sku,parent_sku,name,size,stock,price\n',Combos:'sku,name,items,price_catalog,price_perfume_list,image_url\n'};
+  const bodies={Products:csvFor(p),Shoes:'sku,parent_sku,name,size,stock,price\n',Combos:'sku,name,items,price_catalog,price_perfume_list,image_url\n',Electronics:'sku,brand,name,price_catalog,price_perfume_list,stock,image_url,sku2\n'};
   const attempts=[];let timeout;
   s.setTimeout=(callback,delay)=>{if(delay===12000)timeout=callback;return 0;};
   const fetcher=kind=>async(url,options)=>{
@@ -2192,13 +2193,13 @@ test('checkout fails closed on any live feed failure even with fresh and fallbac
    if(failure==='invalid CSV')return {ok:true,text:async()=>'<html>Temporary error</html>'};
    return new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(Object.assign(new Error('Inventory timeout'),{name:'AbortError'})),{once:true}));
   };
-  s.fetch=fetcher('Products');s.shoeFeed=fetcher('Shoes');s.comboFeed=fetcher('Combos');
+  s.fetch=fetcher('Products');s.shoeFeed=fetcher('Shoes');s.comboFeed=fetcher('Combos');s.electronicsFeed=fetcher('Electronics');
   const keys=c.evaluate('[PRODUCT_CACHE_KEY,PRODUCT_TIME_KEY,PRODUCT_FALLBACK_KEY]');
   c.memory.set(keys[0],JSON.stringify([p]));c.memory.set(keys[1],String(Date.now()));c.memory.set(keys[2],JSON.stringify([p]));
   c.setCart([item()]);await s.initProductData();assert.equal(attempts.length,0,'Homepage should display the existing fresh cache');
   const savedCart=JSON.stringify(c.cart()),savedData=JSON.stringify(s.perfumeDB),savedCache=keys.map(key=>c.memory.get(key));
   s.openCart();const pending=s.checkout();
-  assert.equal(attempts.length,3,`${feed}/${failure}: all live feeds must be requested`);
+  assert.equal(attempts.length,4,`${feed}/${failure}: all live feeds must be requested`);
   for(const request of attempts){assert.equal(request.options.cache,'no-store');assert.ok(request.url.includes('&_='));}
   if(failure==='timeout'){assert.equal(typeof timeout,'function');timeout();}
   await pending;
@@ -2228,6 +2229,37 @@ test('electronics participate in each storefront tier and persist through fresh 
  s.perfumeDB=[p];s.addToOrder(s.cartStockKey(p.id,p.warehouse));assert.equal(c.cart()[0].product_type,'electronics');assert.equal(s.setProductQuantity(s.cartStockKey(p.id,p.warehouse),'11'),true);
  const summary=model.getOrderSummary(c.cart(),site.tiers,s.perfumeDB);assert.equal(summary.discountQty,11);assert.ok(summary.discountAmount>0);
  s.renderDetail(p);assert.doesNotMatch(c.element('product-detail').innerHTML,/No volume discount|scent-profile|For Men|100ml/);assert.match(c.element('product-detail').innerHTML,/eligible perfumes and electronics/);
- s.fetch=async()=>({ok:true,text:async()=>csvFor(p)});await s.checkout();assert.ok(s.location.href.startsWith('https://wa.me/'+site.whatsapp+'?text='));
+ s.fetch=async()=>({ok:true,text:async()=>csvFor(product())});s.electronicsFeed=async()=>({ok:true,text:async()=> 'sku,brand,name,price_catalog,price_perfume_list,stock,image_url,sku2\nTX-EL-C6-BLACK,JBL,JBL Charge 6 black,59,59,20,photo.webp,C6 black'});await s.checkout();assert.ok(s.location.href.startsWith('https://wa.me/'+site.whatsapp+'?text='));
  const message=decodeURIComponent(s.location.href);assert.ok(message.includes(p.id+' × 11'));assert.ok(message.includes('$'+summary.totalAmount.toFixed(2)));assert.ok(message.includes('Discount-eligible items: 11'));
+});
+
+
+test('four-feed migration uses shared electronics prices and stock instead of legacy primary rows',async()=>{
+ const c=createContext(),s=c.sandbox;
+ s.fetch=async()=>({ok:true,text:async()=>csvFor(product())+'\nTX-EL-C6-BLACK,TX,JBL old primary row,999,999,,JBL,999'});
+ s.electronicsFeed=async()=>({ok:true,text:async()=> 'sku,brand,name,price_catalog,price_perfume_list,stock,image_url,sku2\nTX-EL-C6-BLACK,JBL,JBL Charge 6 black,59,69,0,photo.webp,C6 black'});
+ const rows=await s.fetchLatestProductData(),items=rows.filter(p=>p.id==='TX-EL-C6-BLACK');assert.equal(items.length,1);assert.equal(items[0].price,site.id==='catalog'?59:69);assert.equal(items[0].stock,0);assert.equal(s.getOrderStockLimit(items[0]),0);
+});
+test('a failed or structurally invalid electronics feed cannot replace any part of live inventory or caches',async()=>{
+ const c=createContext(),s=c.sandbox;s.fetch=async()=>({ok:true,text:async()=>csvFor(product())});await s.fetchLatestProductData();const before=JSON.stringify(s.perfumeDB),cache=c.memory.get(site.cache);
+ for(const body of ['<html>Error</html>','sku,name,price,stock\nTX-EL-1,Device,59,19']){s.electronicsFeed=async()=>({ok:true,text:async()=>body});await assert.rejects(()=>s.fetchLatestProductData());assert.equal(JSON.stringify(s.perfumeDB),before);assert.equal(c.memory.get(site.cache),cache);}
+});
+test('restored electronics carts revalidate against shared stock and site price before WhatsApp',async()=>{
+ const c=createContext(),s=c.sandbox,p=product({id:'TX-EL-C6-BLACK',brand:'JBL',name:'JBL Charge 6 black',price:59,stock:99,ml:''});s.perfumeDB=[p];c.setCart([{...item({name:p.id,caption:p.id+' - '+p.name,price:59,quantity:1,ml:''}),product_type:'electronics'}]);
+ s.fetch=async()=>({ok:true,text:async()=>csvFor(product())});s.electronicsFeed=async()=>({ok:true,text:async()=> 'sku,brand,name,price_catalog,price_perfume_list,stock,image_url,sku2\nTX-EL-C6-BLACK,JBL,JBL Charge 6 black,59,59,18,photo.webp,C6 black'});
+ await s.checkout();assert.equal(s.location.href,'index.html');assert.match(c.element('confirm-message').textContent,/removed/);
+});
+
+
+test('unified Products uses authoritative metadata and stock with an independent catalog price and no sibling fallback',async()=>{
+ const c=createContext(),s=c.sandbox;
+ for(const priceCatalog of ['26','','26abc']){
+  s.fetch=async()=>({ok:true,text:async()=> 'sku,brand,name,price,stock,price_catalog\nIL-B001,Common Brand,Common Name,36,19,'+priceCatalog});
+  const [p]=await s.fetchLatestProductData();assert.equal(p.name,'Common Name');assert.equal(p.brand,'Common Brand');assert.equal(p.stock,19);
+  assert.equal(p.price,site.id==='catalog'?(priceCatalog==='26'?26:''):36);
+ }
+ if(site.id==='catalog'){
+  const before=JSON.stringify(s.perfumeDB);s.fetch=async()=>({ok:true,text:async()=> 'sku,name,price,stock\nIL-B001,Common Name,36,19'});
+  await assert.rejects(()=>s.fetchLatestProductData(),/price column/);assert.equal(JSON.stringify(s.perfumeDB),before);
+ }
 });

@@ -1,6 +1,6 @@
-import {parseStock,isElectronics,isCombo,buildComboProducts,cartProductLimit,selectProducts,isGiftSet,productIdentity,productSpec,orderStockLimit,shoeFamily,groupShoeProducts,isShoe,seasonLabel,productOccasions,isComingSoon,formatSize,getOrderSummary,normalizeText,validateOrderQuantity,getWarehouseSummaries} from './catalog-model.mjs?v=20261203-electronics';
+import {buildElectronicsProducts,parseSellingPrice,parseStock,isElectronics,isCombo,buildComboProducts,cartProductLimit,selectProducts,isGiftSet,productIdentity,productSpec,orderStockLimit,shoeFamily,groupShoeProducts,isShoe,seasonLabel,productOccasions,isComingSoon,formatSize,getOrderSummary,normalizeText,validateOrderQuantity,getWarehouseSummaries} from './catalog-model.mjs?v=20261203-electronics-sheet';
 
-window.CatalogProductPolicy={parseStock,isElectronics,isCombo,combos:buildComboProducts,cartLimit:cartProductLimit,summary:getOrderSummary,stockLimit:orderStockLimit,identity:productIdentity,spec:productSpec};
+window.CatalogProductPolicy={price:parseSellingPrice,electronics:buildElectronicsProducts,parseStock,isElectronics,isCombo,combos:buildComboProducts,cartLimit:cartProductLimit,summary:getOrderSummary,stockLimit:orderStockLimit,identity:productIdentity,spec:productSpec};
 
 const $ = (id) => document.getElementById(id);
 const cents = (value) => Math.round((Number(value || 0) + Number.EPSILON) * 100);
