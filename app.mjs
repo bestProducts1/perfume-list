@@ -1,4 +1,4 @@
-import {isBag,buildBagProducts,buildElectronicsProducts,parseSellingPrice,parseStock,isElectronics,isCombo,buildComboProducts,cartProductLimit,selectProducts,isGiftSet,productIdentity,productSpec,orderStockLimit,shoeFamily,groupShoeProducts,isShoe,seasonLabel,productOccasions,isComingSoon,formatSize,getOrderSummary,normalizeText,validateOrderQuantity,getWarehouseSummaries} from './catalog-model.mjs?v=20261217-bags2';
+import {isBag,buildBagProducts,buildElectronicsProducts,parseSellingPrice,parseStock,isElectronics,isCombo,buildComboProducts,cartProductLimit,selectProducts,isGiftSet,productIdentity,productSpec,orderStockLimit,shoeFamily,groupShoeProducts,isShoe,seasonLabel,productOccasions,isComingSoon,formatSize,getOrderSummary,normalizeText,validateOrderQuantity,getWarehouseSummaries} from './catalog-model.mjs?v=20261217-bags3';
 
 window.CatalogProductPolicy={isBag,bags:buildBagProducts,price:parseSellingPrice,electronics:buildElectronicsProducts,parseStock,isElectronics,isCombo,combos:buildComboProducts,cartLimit:cartProductLimit,summary:getOrderSummary,stockLimit:orderStockLimit,identity:productIdentity,spec:productSpec};
 
@@ -290,7 +290,7 @@ function renderProducts(){
 
 function populateFilters(){
   const available=selectProducts(products(),{...defaults,stockOnly:false});
-  const warehouses=[...new Set(available.map(p=>normalizeWarehouse(p.warehouse)).filter(Boolean))].sort();
+  const warehouses=[...new Set(available.map(p=>normalizeWarehouse(p.warehouse)).filter(code=>code&&code!=="BAG"))].sort();
   $('warehouse-filter').innerHTML='<option value="all">All warehouses</option>'+warehouses.map(code=>`<option value="${esc(code)}">${esc(code)} Warehouse</option>`).join('');
   $('warehouse-filter').value=warehouses.includes(state.filters.warehouse)?state.filters.warehouse:'all';
   state.filters.warehouse=$('warehouse-filter').value;
@@ -344,6 +344,7 @@ function chooseCategory(category,scroll=true){
   const type=value=>['Shoes','Electronics','Bags'].includes(value)?value:'fragrance';
   const switchType=type(state.filters.category)!==type(category);
   state.filters.category=category;state.limit=24;
+  if(category==='Bags'){state.filters.warehouse='all';$('warehouse-filter').value='all';}
   if(switchType){state.filters.brand='all';state.filters.priceRange='any';$('price-filter').value='any';}
   if(['Shoes','Combo','Electronics','Bags'].includes(category)){state.filters.season='all';state.filters.occasion='all';state.filters.brand='all';}
   const priceOptions=['Electronics','Bags'].includes(category)?[['any','Any price'],['under50','Under $50'],['50to100','$50–$100'],['over100','Over $100']]:category==='Shoes'?[['any','Any price'],['under150','Under $150'],['150to200','$150–$200'],['over200','Over $200']]:[['any','Any price'],['under30','Under $30'],['30to40','$30–$40'],['over40','Over $40']];
@@ -527,7 +528,7 @@ function renderDetail(product,{resetScroll=false}={}){
   const soon=isComingSoon(product);
   const warehouse=normalizeWarehouse(product.warehouse);
   const available=orderStockLimit(product)>0;
-  $('product-detail').innerHTML=`<div class="detail-layout"><div class="detail-body" tabindex="0" role="region" aria-label="Product details"><div class="detail-media"><div class="detail-photo">${imageHtml(product)}</div><p class="image-caption">Product photo</p></div><div class="detail-copy"><span class="eyebrow">${esc(product.brand)}</span><h2 id="detail-title">${esc(product.name)}</h2><p class="product-size">${isShoe(product)?(state.shoeSelected?esc(productSpec(product)):'Select your size'):esc(productSpec(product))+detailGenderHtml(product)}</p><span class="sku">${esc(isShoe(product)&&!state.shoeSelected?product.parent_sku||product.id:product.id)}</span><p class="detail-price">${Number(product.price)>0?money(product.price):'Price pending'}</p><span class="stock-status ${soon||!available?'coming-soon':''}">${icon(soon?'clock':available?'circle-check-filled':'circle-x')}${soon?'Arriving soon':`${available?'In stock':'Unavailable'} (${esc(warehouse)} Warehouse)`}</span>${fragranceDetailHtml(product)}${comboContentsHtml(product)}${shoeSizesHtml(product)}</div></div><div class="detail-order-actions">${detailOrderActionsHtml(product)}</div></div>`;
+  $('product-detail').innerHTML=`<div class="detail-layout"><div class="detail-body" tabindex="0" role="region" aria-label="Product details"><div class="detail-media"><div class="detail-photo">${imageHtml(product)}</div><p class="image-caption">Product photo</p></div><div class="detail-copy"><span class="eyebrow">${esc(product.brand)}</span><h2 id="detail-title">${esc(product.name)}</h2><p class="product-size">${isShoe(product)?(state.shoeSelected?esc(productSpec(product)):'Select your size'):esc(productSpec(product))+detailGenderHtml(product)}</p><span class="sku">${esc(isShoe(product)&&!state.shoeSelected?product.parent_sku||product.id:product.id)}</span><p class="detail-price">${Number(product.price)>0?money(product.price):'Price pending'}</p><span class="stock-status ${soon||!available?'coming-soon':''}">${icon(soon?'clock':available?'circle-check-filled':'circle-x')}${soon?'Arriving soon':`${available?'In stock':'Unavailable'}${warehouse==='BAG'?'':' ('+esc(warehouse)+' Warehouse)'}`}</span>${fragranceDetailHtml(product)}${comboContentsHtml(product)}${shoeSizesHtml(product)}</div></div><div class="detail-order-actions">${detailOrderActionsHtml(product)}</div></div>`;
   const body=$('product-detail').querySelector('.detail-body');
   if(body)body.scrollTop=scrollTop;
   restoreFocus($('product-detail'),focus);
@@ -600,7 +601,7 @@ function renderCart(){
   }
   const groups=new Map();cart.forEach((item,index)=>{const code=normalizeWarehouse(item.warehouse);if(!groups.has(code))groups.set(code,[]);groups.get(code).push({item,index});});
   const warehouseSummaries=new Map(getWarehouseSummaries(cart).map(summary=>[summary.warehouse,summary]));
-  let rows='';groups.forEach((items,code)=>{rows+=`<h3 class="warehouse-section-title" data-warehouse="${esc(code)}"><span class="warehouse-section-name">${esc(code)} Warehouse</span><span class="warehouse-section-summary">${warehouseSummaryText(warehouseSummaries.get(code)||{qty:0,subtotal:0})}</span></h3>`+items.map(({item,index})=>cartLine(item,index)).join('');});
+  let rows='';groups.forEach((items,code)=>{rows+=`<h3 class="warehouse-section-title" data-warehouse="${esc(code)}"><span class="warehouse-section-name">${code==='BAG'?'Bags':esc(code)+' Warehouse'}</span><span class="warehouse-section-summary">${warehouseSummaryText(warehouseSummaries.get(code)||{qty:0,subtotal:0})}</span></h3>`+items.map(({item,index})=>cartLine(item,index)).join('');});
   $('cart-body').innerHTML=`${rows}<section class="order-summary" aria-label="Order summary">${cartSummaryHtml(summary)}</section>`;
   renderedCartSignature=signature;
   restoreFocus($('cart-body'),focus);
@@ -627,7 +628,7 @@ function confirmAction(title,message,label,action){
 
 function composeOrder(cart){
   const summary=getOrderSummary(cart,tierSchedule,products());
-  const groups=new Map();cart.forEach(item=>{const label=`${normalizeWarehouse(item.warehouse)} Warehouse`;if(!groups.has(label))groups.set(label,[]);groups.get(label).push(item);});
+  const groups=new Map();cart.forEach(item=>{const label=normalizeWarehouse(item.warehouse)==='BAG'?'Bags':`${normalizeWarehouse(item.warehouse)} Warehouse`;if(!groups.has(label))groups.set(label,[]);groups.get(label).push(item);});
   let text='*New Order Request* 📦\n----------------------------\n';
   groups.forEach((items,warehouse)=>{
     text+=`*${warehouse}*\n`;

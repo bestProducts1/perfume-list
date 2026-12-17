@@ -15,7 +15,13 @@ export function buildElectronicsProducts(rows,siteId){
 }
 
 export function buildBagProducts(rows,siteId){
-  return buildSharedProducts(rows,siteId,'bag',/^(IL|TX)-BAG-[A-Z0-9]+(?:[-_][A-Z0-9]+)*$/);
+  // BAG groups supplier codes without assigning a fulfillment warehouse.
+  const normalized=(Array.isArray(rows)?rows:[]).map(row=>{
+    const code=String(row.sku||row.id||'').trim().toUpperCase();
+    if(!code||/^(?:(?:TX|IL)-)?BAG-/.test(code))return row;
+    return {...row,sku:'BAG-'+code,warehouse:'BAG'};
+  });
+  return buildSharedProducts(normalized,siteId,'bag',/^(?:(?:IL|TX)-)?BAG-[A-Z0-9]+(?:[-_][A-Z0-9]+)*$/);
 }
 
 function buildSharedProducts(rows,siteId,type,skuPattern){

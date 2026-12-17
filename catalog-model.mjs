@@ -1,4 +1,4 @@
-export {buildBagProducts,buildElectronicsProducts,parseSellingPrice} from './electronics-model.mjs?v=20261217-bags2';
+export {buildBagProducts,buildElectronicsProducts,parseSellingPrice} from './electronics-model.mjs?v=20261217-bags3';
 import {MIN_PHYSICAL_STOCK,parseStock,physicalStock,isCombo,comboStockLimit,buildComboProducts,comboIdentity,componentCartLimit,parseComboItems} from './combo-model.mjs?v=20261106-combos';
 export {parseStock,physicalStock,isCombo,comboStockLimit,buildComboProducts,parseComboItems};
 export function cartProductLimit(product,cart=[],catalog=[]){return componentCartLimit(product,cart,catalog,orderStockLimit(product));}
@@ -104,7 +104,7 @@ function warehouseCode(value) {
 }
 
 export function isBag(product){
-  return product?.product_type==='bag'||/^[A-Z]+-BAG-/i.test(String(product?.id||product?.sku||product?.name||'').trim());
+  return product?.product_type==='bag'||/^(?:[A-Z]+-)?BAG-/i.test(String(product?.id||product?.sku||product?.name||'').trim());
 }
 export function isShoe(product) { return /^[A-Z]+-XZ-/i.test(String(product?.id || product?.sku || product?.name || '').trim()); }
 

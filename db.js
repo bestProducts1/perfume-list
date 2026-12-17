@@ -13,9 +13,9 @@ const ELECTRONICS_SHEET_URL = SHOES_SHEET_URL.replace('gid=531106001','gid=61203
 
 // 缓存时间 (1分钟)
 const CACHE_DURATION = 1 * 60 * 1000;
-const PRODUCT_CACHE_KEY = "perfumeDB_BestProducts_PerfumeList_Data_V20_Bags";
-const PRODUCT_TIME_KEY = "perfumeDB_BestProducts_PerfumeList_Time_V20_Bags";
-const PRODUCT_FALLBACK_KEY = "perfumeDB_BestProducts_PerfumeList_Last_Valid_Data_V20_Bags";
+const PRODUCT_CACHE_KEY = "perfumeDB_BestProducts_PerfumeList_Data_V21_Bags";
+const PRODUCT_TIME_KEY = "perfumeDB_BestProducts_PerfumeList_Time_V21_Bags";
+const PRODUCT_FALLBACK_KEY = "perfumeDB_BestProducts_PerfumeList_Last_Valid_Data_V21_Bags";
 const CATALOG_DISCOUNT_TIERS = window.STOREFRONT_CONFIG.discountTiers;
 const SHIPPING_LABEL = window.STOREFRONT_CONFIG.shippingLabel;
 // GitHub Pages sites share an origin, so each storefront needs its own cart.
@@ -286,7 +286,7 @@ function buildWhatsAppOrderMessage(items, discountTiers) {
 
     if (!warehouseGroups.has(groupKey)) {
       warehouseGroups.set(groupKey, {
-        label: warehouseCode
+        label: warehouseCode==="BAG"?"Bags":warehouseCode
           ? `${warehouseCode} Warehouse`
           : "Warehouse not selected",
         items: [],

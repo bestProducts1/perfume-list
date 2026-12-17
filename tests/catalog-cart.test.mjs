@@ -11,7 +11,7 @@ const isCatalog = root.pathname.endsWith('/catalog/');
 const site = isCatalog ? {
   id: 'catalog', gid: 1967485424, whatsapp: '17253041220', shipping: 'Calculated Separately', freeShipping: false,
   sheet: '2PACX-1vRFWYImNbJ0ao5z0VDk_VZwhOP1pnY2UZdFuwxtYOvKaNfEX4sInJh7uk-MlRSH9kffdZ5TjzhudLao',
-  cache: 'perfumeDB_BestProducts_Catalog_Data_V20_Bags',
+  cache: 'perfumeDB_BestProducts_Catalog_Data_V21_Bags',
   tiers: [
     { min: 1, max: 10, percent: 0 }, { min: 11, max: 20, percent: .035 },
     { min: 21, max: 40, percent: .08 }, { min: 41, max: Infinity, percent: .12 },
@@ -19,7 +19,7 @@ const site = isCatalog ? {
 } : {
   id: 'perfume-list', gid: 1967485424, whatsapp: '16232027321', shipping: 'FREE', freeShipping: true,
   sheet: '2PACX-1vRFWYImNbJ0ao5z0VDk_VZwhOP1pnY2UZdFuwxtYOvKaNfEX4sInJh7uk-MlRSH9kffdZ5TjzhudLao',
-  cache: 'perfumeDB_BestProducts_PerfumeList_Data_V20_Bags',
+  cache: 'perfumeDB_BestProducts_PerfumeList_Data_V21_Bags',
   tiers: [
     { min: 1, max: 1, percent: 0 }, { min: 2, max: 2, percent: .03 },
     { min: 3, max: 4, percent: .05 }, { min: 5, max: 9, percent: .08 },
@@ -1727,8 +1727,8 @@ test('SKU handoff helper loads before product data and its receiver cache versio
   const html = source('index.html');
   assert.match(html, /inquiry-sync\.js\?v=20261009-manual-sku-sync/);
   assert.ok(html.indexOf('inquiry-sync.js') < html.indexOf('db.js'));
-  assert.match(html, /app\.mjs\?v=20261217-bags2/);
-  assert.match(html, /db\.js\?v=20261217-bags2/);
+  assert.match(html, /app\.mjs\?v=20261217-bags3/);
+  assert.match(html, /db\.js\?v=20261217-bags3/);
 });
 
 test('a SKU handoff replaces the scoped order with exact own warehouse products and own quote metadata', () => {
@@ -2141,7 +2141,7 @@ test('fresh checkout catches stock dropping after an old cart was displayed as p
 });
 
 test('new inventory cache namespace bypasses older stock coercions without clearing the scoped cart',async()=>{
- const c=createContext(),s=c.sandbox,oldKey=site.cache.replace('_V20_Bags','_V18_StrictStock');
+ const c=createContext(),s=c.sandbox,oldKey=site.cache.replace('_V21_Bags','_V18_StrictStock');
  c.memory.set(oldKey,JSON.stringify([product({stock:999})]));c.memory.set(oldKey.replace('_Data_','_Time_'),String(Date.now()));c.setCart([item()]);
  let requests=0;s.fetch=async()=>{requests++;return {ok:true,text:async()=>csvFor(product({stock:18}))};};
  await s.initProductData();assert.equal(requests,1);assert.equal(s.perfumeDB[0].stock,18);assert.equal(s.getOrderStockLimit(s.perfumeDB[0]),0);assert.equal(c.cart().length,1);
@@ -2310,4 +2310,15 @@ test('Bags follows Electronics in both rows, with six collection shortcuts',()=>
  const categories=selector=>Array.from(html.split(selector)[1].split('</nav>')[0].matchAll(/data-category="([^"]+)"/g),m=>m[1]);
  assert.deepEqual(categories('class="quick-categories"'),['Men','Women','Unisex','Shoes','Electronics','Bags']);
  assert.deepEqual(categories('id="category-tabs"'),['All','Men','Women','Unisex','GiftSets','HotSelling','NewArrival','ComingSoon','Combo','Shoes','Electronics','Bags']);
+});
+
+test('unassigned bags clear prior warehouse filters and stay in a separate full-price group',()=>{
+ const c=createContext(),s=c.sandbox;
+ const [bag]=model.buildBagProducts([{sku:'BBYD-082',name:'Tote',price_catalog:99,price_perfume_list:109,stock:100}],site.id);
+ s.perfumeDB=[product(),bag];s.renderHome();c.evaluate("state.filters.warehouse='TX'");s.chooseCategory('Bags',false);
+ assert.match(c.element('products').innerHTML,/BAG-BBYD-082/);
+ s.renderDetail(bag);assert.doesNotMatch(c.element('product-detail').innerHTML,/Warehouse/);
+ s.addToOrder(s.cartStockKey(bag.id,bag.warehouse));s.renderCart();
+ assert.equal(c.cart()[0].product_type,'bag');assert.doesNotMatch(c.element('cart-body').innerHTML,/BAG Warehouse/);
+ assert.equal(model.getOrderSummary(c.cart(),site.tiers).discountQty,0);
 });
