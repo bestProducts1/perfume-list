@@ -1,4 +1,4 @@
-import {isBag,buildBagProducts,buildElectronicsProducts,parseSellingPrice,parseStock,isElectronics,isCombo,buildComboProducts,cartProductLimit,selectProducts,isGiftSet,productIdentity,productSpec,orderStockLimit,shoeFamily,groupShoeProducts,isShoe,seasonLabel,productOccasions,isComingSoon,formatSize,getOrderSummary,normalizeText,validateOrderQuantity,getWarehouseSummaries} from './catalog-model.mjs?v=20261214-bags';
+import {isBag,buildBagProducts,buildElectronicsProducts,parseSellingPrice,parseStock,isElectronics,isCombo,buildComboProducts,cartProductLimit,selectProducts,isGiftSet,productIdentity,productSpec,orderStockLimit,shoeFamily,groupShoeProducts,isShoe,seasonLabel,productOccasions,isComingSoon,formatSize,getOrderSummary,normalizeText,validateOrderQuantity,getWarehouseSummaries} from './catalog-model.mjs?v=20261217-bags2';
 
 window.CatalogProductPolicy={isBag,bags:buildBagProducts,price:parseSellingPrice,electronics:buildElectronicsProducts,parseStock,isElectronics,isCombo,combos:buildComboProducts,cartLimit:cartProductLimit,summary:getOrderSummary,stockLimit:orderStockLimit,identity:productIdentity,spec:productSpec};
 

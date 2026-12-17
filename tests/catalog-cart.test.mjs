@@ -1727,8 +1727,8 @@ test('SKU handoff helper loads before product data and its receiver cache versio
   const html = source('index.html');
   assert.match(html, /inquiry-sync\.js\?v=20261009-manual-sku-sync/);
   assert.ok(html.indexOf('inquiry-sync.js') < html.indexOf('db.js'));
-  assert.match(html, /app\.mjs\?v=20261214-bags/);
-  assert.match(html, /db\.js\?v=20261214-bags/);
+  assert.match(html, /app\.mjs\?v=20261217-bags2/);
+  assert.match(html, /db\.js\?v=20261217-bags2/);
 });
 
 test('a SKU handoff replaces the scoped order with exact own warehouse products and own quote metadata', () => {
