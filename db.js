@@ -8,13 +8,14 @@ const SHEET_URL =
 const SHOES_SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFWYImNbJ0ao5z0VDk_VZwhOP1pnY2UZdFuwxtYOvKaNfEX4sInJh7uk-MlRSH9kffdZ5TjzhudLao/pub?gid=531106001&single=true&output=csv";
 
 const COMBOS_SHEET_URL = SHOES_SHEET_URL.replace('gid=531106001','gid=826113014');
+const BAGS_SHEET_URL = SHEET_URL.replace('gid=1967485424','gid=614120026');
 const ELECTRONICS_SHEET_URL = SHOES_SHEET_URL.replace('gid=531106001','gid=612031028');
 
 // 缓存时间 (1分钟)
 const CACHE_DURATION = 1 * 60 * 1000;
-const PRODUCT_CACHE_KEY = "perfumeDB_BestProducts_PerfumeList_Data_V19_ElectronicsSheet";
-const PRODUCT_TIME_KEY = "perfumeDB_BestProducts_PerfumeList_Time_V19_ElectronicsSheet";
-const PRODUCT_FALLBACK_KEY = "perfumeDB_BestProducts_PerfumeList_Last_Valid_Data_V19_ElectronicsSheet";
+const PRODUCT_CACHE_KEY = "perfumeDB_BestProducts_PerfumeList_Data_V20_Bags";
+const PRODUCT_TIME_KEY = "perfumeDB_BestProducts_PerfumeList_Time_V20_Bags";
+const PRODUCT_FALLBACK_KEY = "perfumeDB_BestProducts_PerfumeList_Last_Valid_Data_V20_Bags";
 const CATALOG_DISCOUNT_TIERS = window.STOREFRONT_CONFIG.discountTiers;
 const SHIPPING_LABEL = window.STOREFRONT_CONFIG.shippingLabel;
 // GitHub Pages sites share an origin, so each storefront needs its own cart.
@@ -99,7 +100,7 @@ async function fetchLatestProductData() {
           rows.forEach(p=>{p.price=window.CatalogProductPolicy.price(p.price_catalog);});
         }
         if(shoeFeed&&rows.some(p=>!/^([A-Z]+)-XZ-/i.test(p.id)))throw new Error('Unexpected product in the shoe inventory.');
-        return shoeFeed?rows:rows.filter(p=>!/^([A-Z]+)-XZ-/i.test(p.id)&&!window.CatalogProductPolicy.isElectronics(p));
+        return shoeFeed?rows:rows.filter(p=>!/^([A-Z]+)-XZ-/i.test(p.id)&&!window.CatalogProductPolicy.isBag(p)&&!window.CatalogProductPolicy.isElectronics(p));
       };
       const readCombos=async()=>{
         const response=await fetch(`${COMBOS_SHEET_URL}&_=${Date.now()}`,{cache:'no-store',signal:controller.signal});
@@ -109,18 +110,18 @@ async function fetchLatestProductData() {
         if(!['sku','name','items','price_catalog','price_perfume_list','image_url'].every(h=>headers.includes(h)))throw Error('The combo data is incomplete.');
         return parseCSV(text);
       };
-      const readElectronics=async()=>{
-        const response=await fetch(`${ELECTRONICS_SHEET_URL}&_=${Date.now()}`,{cache:'no-store',signal:controller.signal});
-        if(!response.ok)throw Error('Could not load the latest electronics.');
+      const readShared=async(url,type)=>{
+        const response=await fetch(`${url}&_=${Date.now()}`,{cache:'no-store',signal:controller.signal});
+        if(!response.ok)throw Error('Could not load the latest '+type+'.');
         const text=await response.text();
         const headers=text.replace(/^\uFEFF/,'').split(/\r?\n/)[0].split(',').map(h=>h.trim().replace(/^"|"$/g,'').toLowerCase());
-        if(!['sku','brand','name','price_catalog','price_perfume_list','stock','image_url','sku2'].every(h=>headers.includes(h)))throw Error('The electronics inventory data is incomplete.');
-        return window.CatalogProductPolicy.electronics(parseCSV(text),window.STOREFRONT_CONFIG.siteId);
+        if(!['sku','brand','name','price_catalog','price_perfume_list','stock','image_url','sku2'].every(h=>headers.includes(h)))throw Error('The '+type+' inventory data is incomplete.');
+        return window.CatalogProductPolicy[type](parseCSV(text),window.STOREFRONT_CONFIG.siteId);
       };
-      const [fragrances,shoes,comboRows,electronics]=await Promise.all([readFeed(SHEET_URL),readFeed(SHOES_SHEET_URL,true),readCombos(),readElectronics()]);
+      const [fragrances,shoes,comboRows,electronics,bags]=await Promise.all([readFeed(SHEET_URL),readFeed(SHOES_SHEET_URL,true),readCombos(),readShared(ELECTRONICS_SHEET_URL,'electronics'),readShared(BAGS_SHEET_URL,'bags')]);
       if(!fragrances.length)throw new Error('The inventory data is incomplete.');
       const combos=window.CatalogProductPolicy.combos(comboRows,fragrances,window.STOREFRONT_CONFIG.siteId);
-      const products=[...fragrances,...shoes,...combos,...electronics];
+      const products=[...fragrances,...shoes,...combos,...electronics,...bags];
       if (!products.length) {
         throw new Error("The inventory data is incomplete. Please try again later.");
       }
@@ -334,7 +335,7 @@ function buildWhatsAppOrderMessage(items, discountTiers) {
   message += `Full-price items: ${policySummary.fullPriceQty} pcs\n`;
   message += `Subtotal: $${subtotal.toFixed(2)}\n`;
   message += `Discount (${formatDiscountPercent(discountPercent)}%): -$${discountAmount.toFixed(2)}\n`;
-  message += `Shoes, gift sets and combos are excluded from volume discounts.\n`;
+  message += `Shoes, bags, gift sets and combos are excluded from volume discounts.\n`;
   message += `Shipping: ${shipping === 0 ? "FREE" : "$" + shipping.toFixed(2)}\n`;
   message += `*Total Amount:* $${finalTotal.toFixed(2)}`;
   return message;
